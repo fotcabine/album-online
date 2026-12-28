@@ -1,35 +1,435 @@
-﻿import Image from 'next/image';
+import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import Image from 'next/image';
 
-export default function RootPage() {
+// A página de vendas vive em allmoments.fotcabine.com.br.
+// Em albumonline.fotcabine.com.br (endereço original, onde fica a ADM),
+// a home é só uma página de acesso, sem tabela de preços.
+// Preview da Vercel e localhost mostram a vitrine, para conferência.
+// A home depende do host da requisição, então é renderizada por requisição.
+export const instant = false;
+async function isAlbumOnlineHost(): Promise<boolean> {
+  const host = ((await headers()).get('host') ?? '').toLowerCase();
+  return host.startsWith('albumonline.');
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  if (await isAlbumOnlineHost()) {
+    return {
+      title: 'ALL MOMENTS • Fot Cabine',
+      description:
+        'Acesso ao álbum do seu evento pelo link exclusivo enviado pela Fot Cabine. Área de gestão restrita.',
+      robots: { index: false, follow: false },
+    };
+  }
+  return {
+    metadataBase: new URL('https://allmoments.fotcabine.com.br'),
+    title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
+    description:
+      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. Avulso R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Atendimento online para todo o Brasil.',
+    alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
+  };
+}
+
+const WHATSAPP =
+  'https://wa.me/5521992801818?text=' +
+  encodeURIComponent(
+    'Olá! Acessei a página do ALL MOMENTS e gostaria de um orçamento do álbum online para o meu evento.'
+  );
+
+const passos = [
+  {
+    numero: '1',
+    titulo: 'QR Code nas mesas',
+    texto:
+      'Você recebe cards personalizados com o QR Code do seu evento para espalhar pelas mesas da festa.',
+  },
+  {
+    numero: '2',
+    titulo: 'Convidados enviam sem app',
+    texto:
+      'Cada convidado aponta a câmera do celular, abre o link e envia as fotos que registrou. Sem baixar nada, sem cadastro.',
+  },
+  {
+    numero: '3',
+    titulo: 'Você recebe tudo num link só',
+    texto:
+      'Todas as fotos reunidas numa galeria online exclusiva do seu evento, com download completo para guardar para sempre.',
+  },
+];
+
+const beneficios = [
+  {
+    titulo: 'Sem baixar aplicativo',
+    texto: 'Funciona direto no navegador de qualquer celular, iPhone ou Android. Até a vovó consegue usar.',
+  },
+  {
+    titulo: 'A festa por todos os olhares',
+    texto: 'O fotógrafo registra o oficial. Os convidados registram o abraço na mesa, a risada na pista, o momento que ninguém viu.',
+  },
+  {
+    titulo: 'Galeria online por 90 dias',
+    texto: 'Depois do evento, a galeria fica no ar por 90 dias para você baixar todas as fotos com calma.',
+  },
+  {
+    titulo: 'Download de todas as fotos',
+    texto: 'Baixe o álbum completo e guarde as fotos para sempre, sem depender de pedir foto por foto no WhatsApp.',
+  },
+  {
+    titulo: 'Cards personalizados inclusos',
+    texto: 'Arte dos cards de mesa com nome e data do seu evento, em PDF pronto para imprimir.',
+  },
+  {
+    titulo: 'Desde 2014, para todo o Brasil',
+    texto: 'Serviço da Fot Cabine, empresa da Família Teixeira, administrado a distância: funciona em casamentos, 15 anos, formaturas e confraternizações em qualquer cidade.',
+  },
+];
+
+const faq = [
+  {
+    pergunta: 'Os convidados precisam baixar algum aplicativo?',
+    resposta:
+      'Não. Eles apontam a câmera do celular para o QR Code, o álbum abre direto no navegador e já podem enviar as fotos. Sem download e sem cadastro.',
+  },
+  {
+    pergunta: 'Como recebo as fotos depois da festa?',
+    resposta:
+      'Você recebe um link exclusivo do seu evento com todas as fotos enviadas pelos convidados. A galeria fica online por 90 dias após o evento e você pode baixar todas as fotos nesse período.',
+  },
+  {
+    pergunta: 'Para quais eventos serve o ALL MOMENTS?',
+    resposta:
+      'Casamentos, 15 anos, formaturas, aniversários e confraternizações — qualquer festa em que os convidados registrem momentos pelo celular.',
+  },
+  {
+    pergunta: 'Como funciona o combo com equipamento?',
+    resposta:
+      'Fechando qualquer equipamento do portfólio Fot Cabine (cabine de fotos, totens, plataforma 360 e mais), o ALL MOMENTS sai por R$ 99 já com até 40 cards 10x15 impressos e personalizados para o evento, espalhados nas mesas pela nossa equipe.',
+  },
+  {
+    pergunta: 'Vocês atendem em quais cidades?',
+    resposta:
+      'Em todas! O ALL MOMENTS é administrado a distância: você recebe o link e os cards do seu evento e usa em qualquer cidade do Brasil.',
+  },
+];
+
+function AcessoPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col justify-between selection:bg-zinc-800">
-      <header className="bg-black/90 border-b-4 border-[#FF6600] px-6 py-4 shadow-md">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+    <div className="min-h-screen bg-zinc-950 text-white selection:bg-[#FF6600] selection:text-black flex flex-col">
+      <main className="flex-1 flex items-center justify-center px-6 py-16">
+        <div className="w-full max-w-md text-center">
           <Image
-            src="/logo-fundo-preto.png"
-            alt="FotCabine"
-            width={130}
-            height={40}
-            className="h-8 w-auto object-contain"
+            src="/logo-fotcabine-completa.jpg"
+            alt="Fot Cabine — logo completa"
+            width={160}
+            height={160}
+            className="mx-auto w-32 h-32 object-contain rounded-2xl"
             priority
           />
-        </div>
-      </header>
-
-      <main className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full bg-zinc-900/60 border border-zinc-800/80 p-8 rounded-2xl shadow-xl space-y-3">
-          <h1 className="text-xl font-semibold text-white">Álbum Digital Interativo</h1>
-          <p className="text-xs text-zinc-400 font-light leading-relaxed">
-            O acesso às fotografias é disponibilizado através da hiperligação exclusiva do seu evento.
+          <h1 className="mt-8 text-4xl font-black leading-none tracking-tight">
+            ALL <span className="text-[#FF6600]">MOMENTS</span>
+          </h1>
+          <p className="mt-3 text-zinc-300">
+            todos os momentos, reunidos para você.
           </p>
-          <div className="pt-2 text-[11px] text-zinc-500 font-mono">
-            FotCabine Eventos
+          <p className="mt-6 text-zinc-400 leading-relaxed">
+            O acesso às fotos do seu evento é pelo{' '}
+            <strong className="text-zinc-200">link exclusivo</strong> enviado pela Fot Cabine
+            (o mesmo do QR Code das mesas). Se você é convidado ou contratante, abra esse link
+            para ver e enviar fotos.
+          </p>
+          <a
+            href="https://allmoments.fotcabine.com.br"
+            className="inline-block mt-8 bg-[#FF6600] hover:bg-[#ff7a26] text-black font-bold px-6 py-3 rounded-full"
+          >
+            Conhecer o ALL MOMENTS
+          </a>
+          <div className="mt-12 border-t border-zinc-900 pt-6">
+            <a
+              href="/painel-gestao-restrito"
+              className="text-sm text-zinc-500 hover:text-[#FF6600]"
+            >
+              Área de gestão (acesso restrito)
+            </a>
           </div>
         </div>
       </main>
+      <footer className="px-6 py-6 border-t border-zinc-900 bg-black text-center text-xs text-zinc-600">
+        Fot Cabine © 2026 • Desde 2014 • Família Teixeira
+      </footer>
+    </div>
+  );
+}
 
-      <footer className="py-5 text-xs text-zinc-600 border-t border-zinc-900 bg-black/60 text-center">
-        FotCabine © 2026 • Todos os direitos reservados
+export default async function RootPage() {
+  if (await isAlbumOnlineHost()) {
+    return <AcessoPage />;
+  }
+  return <VitrinePage />;
+}
+
+function VitrinePage() {
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white selection:bg-[#FF6600] selection:text-black">
+      <header className="sticky top-0 z-10 bg-black/95 border-b-4 border-[#FF6600] px-6 py-3 shadow-md">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+          <Image
+            src="/logo-fundo-preto.png"
+            alt="Fot Cabine"
+            width={130}
+            height={40}
+            className="h-9 w-auto object-contain"
+            priority
+          />
+          <nav className="hidden md:flex items-center gap-6 text-sm text-zinc-300">
+            <a href="#como-funciona" className="hover:text-[#FF6600]">Como funciona</a>
+            <a href="#valores" className="hover:text-[#FF6600]">Valores</a>
+            <a href="#duvidas" className="hover:text-[#FF6600]">Dúvidas</a>
+            <a href="https://fotcabine.com.br" className="hover:text-[#FF6600]">fotcabine.com.br</a>
+          </nav>
+          <a
+            href={WHATSAPP}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-[#FF6600] hover:bg-[#ff7a26] text-black font-bold text-sm px-4 py-2 rounded-full whitespace-nowrap"
+          >
+            Pedir orçamento
+          </a>
+        </div>
+      </header>
+
+      <main>
+        {/* Hero */}
+        <section className="px-6 py-14 md:py-20">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-12 items-center">
+            <div>
+              <p className="inline-block bg-[#FF6600]/15 text-[#FF6600] border border-[#FF6600]/40 text-xs font-bold tracking-widest uppercase px-3 py-1 rounded-full">
+                Agenda 2027 aberta
+              </p>
+              <h1 className="mt-5 text-5xl md:text-6xl font-black leading-none tracking-tight">
+                ALL <span className="text-[#FF6600]">MOMENTS</span>
+              </h1>
+              <p className="mt-4 text-2xl md:text-3xl font-light text-zinc-200">
+                todos os momentos, reunidos para você.
+              </p>
+              <p className="mt-5 text-zinc-400 leading-relaxed max-w-lg">
+                O álbum colaborativo da Fot Cabine: seus convidados enviam as fotos da festa
+                por QR Code, sem baixar aplicativo, e você recebe um link com todas as fotos —
+                a festa pelo olhar de quem você ama.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a
+                  href={WHATSAPP}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-[#FF6600] hover:bg-[#ff7a26] text-black font-bold px-6 py-3 rounded-full"
+                >
+                  Quero o ALL MOMENTS
+                </a>
+                <a
+                  href="#valores"
+                  className="border border-zinc-700 hover:border-[#FF6600] hover:text-[#FF6600] font-bold px-6 py-3 rounded-full"
+                >
+                  Ver valores
+                </a>
+              </div>
+              <p className="mt-6 text-sm text-zinc-500">
+                Desde 2014 • Família Teixeira • Atendimento online para todo o Brasil
+              </p>
+            </div>
+            <div className="mx-auto w-full max-w-sm">
+              <Image
+                src="/all-moments-arte.jpg"
+                alt="ALL MOMENTS — todos os momentos, reunidos para você. Convidado compartilhando foto por QR Code e álbum com as fotos da festa."
+                width={1024}
+                height={1536}
+                className="w-full h-auto rounded-3xl border border-zinc-800 shadow-2xl"
+                priority
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Como funciona */}
+        <section id="como-funciona" className="px-6 py-14 bg-zinc-900/50 border-y border-zinc-900">
+          <div className="max-w-6xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-black">
+              Como <span className="text-[#FF6600]">funciona</span>
+            </h2>
+            <p className="mt-3 text-zinc-400 max-w-2xl">
+              Em 3 passos, cada convidado vira parte da sua história. Diferentes olhares.
+              Uma só história.
+            </p>
+            <div className="mt-10 grid md:grid-cols-3 gap-6">
+              {passos.map((passo) => (
+                <article
+                  key={passo.numero}
+                  className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6"
+                >
+                  <div className="w-11 h-11 rounded-full bg-[#FF6600] text-black font-black text-xl flex items-center justify-center">
+                    {passo.numero}
+                  </div>
+                  <h3 className="mt-4 text-xl font-bold">{passo.titulo}</h3>
+                  <p className="mt-2 text-zinc-400 leading-relaxed">{passo.texto}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Benefícios */}
+        <section className="px-6 py-14">
+          <div className="max-w-6xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-black">
+              Por que ter o <span className="text-[#FF6600]">ALL MOMENTS</span> na sua festa
+            </h2>
+            <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {beneficios.map((item) => (
+                <article key={item.titulo} className="border-l-4 border-[#FF6600] pl-5 py-1">
+                  <h3 className="text-lg font-bold">{item.titulo}</h3>
+                  <p className="mt-1 text-zinc-400 leading-relaxed">{item.texto}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Valores */}
+        <section id="valores" className="px-6 py-14 bg-zinc-900/50 border-y border-zinc-900">
+          <div className="max-w-6xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-black">
+              Valores <span className="text-[#FF6600]">sem surpresa</span>
+            </h2>
+            <p className="mt-3 text-zinc-400 max-w-2xl">
+              Pagamento único por evento. Compre agora e use na data da sua festa.
+            </p>
+            <div className="mt-10 grid md:grid-cols-2 gap-6 max-w-4xl">
+              <article className="bg-zinc-950 border border-zinc-800 rounded-3xl p-8 flex flex-col">
+                <h3 className="text-xl font-bold">ALL MOMENTS avulso</h3>
+                <p className="mt-4 text-5xl font-black">
+                  R$ 67
+                </p>
+                <p className="text-sm text-zinc-500">por evento</p>
+                <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
+                  <li>✓ Link exclusivo do seu evento</li>
+                  <li>✓ QR Code para os convidados enviarem fotos sem baixar app</li>
+                  <li>✓ Cards personalizados em PDF inclusos</li>
+                  <li>✓ Galeria online por 90 dias após o evento</li>
+                  <li>✓ Download de todas as fotos</li>
+                </ul>
+                <a
+                  href={WHATSAPP}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-8 text-center border border-[#FF6600] text-[#FF6600] hover:bg-[#FF6600] hover:text-black font-bold px-6 py-3 rounded-full"
+                >
+                  Quero o avulso
+                </a>
+              </article>
+
+              <article className="relative bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-8 flex flex-col">
+                <span className="absolute -top-3 left-8 bg-[#FF6600] text-black text-xs font-black tracking-wide uppercase px-3 py-1 rounded-full">
+                  Combo com equipamento
+                </span>
+                <h3 className="text-xl font-bold">ALL MOMENTS + papelaria impressa</h3>
+                <p className="mt-4 text-5xl font-black text-[#FF6600]">
+                  R$ 99
+                </p>
+                <p className="text-sm text-zinc-500">no combo com equipamento Fot Cabine</p>
+                <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
+                  <li>✓ Tudo do ALL MOMENTS avulso</li>
+                  <li>✓ Até 40 cards 10x15 impressos e personalizados para o evento</li>
+                  <li>✓ Cards espalhados nas mesas pela nossa equipe</li>
+                  <li>✓ Válido fechando qualquer equipamento do nosso portfólio</li>
+                </ul>
+                <a
+                  href={WHATSAPP}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-8 text-center bg-[#FF6600] hover:bg-[#ff7a26] text-black font-bold px-6 py-3 rounded-full"
+                >
+                  Quero o combo
+                </a>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="duvidas" className="px-6 py-14">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-black">
+              Dúvidas <span className="text-[#FF6600]">frequentes</span>
+            </h2>
+            <div className="mt-8 space-y-3">
+              {faq.map((item) => (
+                <details
+                  key={item.pergunta}
+                  className="bg-zinc-900/60 border border-zinc-800 rounded-2xl px-6 py-4"
+                >
+                  <summary className="font-bold cursor-pointer">{item.pergunta}</summary>
+                  <p className="mt-2 text-zinc-400 leading-relaxed">{item.resposta}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* CTA final */}
+        <section className="px-6 py-16 bg-[#FF6600] text-black">
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-3xl md:text-4xl font-black">
+              Diferentes olhares. Uma só história.
+            </h2>
+            <p className="mt-3 font-medium">
+              Peça seu orçamento pelo WhatsApp (21) 99280-1818 e garanta o ALL MOMENTS na sua festa.
+            </p>
+            <a
+              href={WHATSAPP}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block mt-7 bg-black text-white hover:bg-zinc-900 font-bold px-8 py-3 rounded-full"
+            >
+              Chamar no WhatsApp
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer className="px-6 py-10 border-t border-zinc-900 bg-black">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-zinc-500">
+          <Image
+            src="/logo-fotcabine-completa.jpg"
+            alt="Fot Cabine — logo completa"
+            width={96}
+            height={96}
+            className="w-20 h-20 object-contain rounded-xl"
+          />
+          <div className="text-center md:text-left space-y-1">
+            <p>ALL MOMENTS é um serviço da Fot Cabine • Desde 2014 • Família Teixeira</p>
+            <p>Atendimento online para todo o Brasil</p>
+            <p>Já tem um evento? O acesso às fotos é pelo link exclusivo enviado para a contratante.</p>
+          </div>
+          <div className="flex flex-col items-center md:items-end gap-1">
+            <a href="https://fotcabine.com.br" className="text-zinc-300 hover:text-[#FF6600]">
+              fotcabine.com.br
+            </a>
+            <a
+              href="https://www.instagram.com/fotcabine/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-zinc-300 hover:text-[#FF6600]"
+            >
+              @fotcabine
+            </a>
+            <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-zinc-300 hover:text-[#FF6600]">
+              WhatsApp (21) 99280-1818
+            </a>
+          </div>
+        </div>
+        <p className="max-w-6xl mx-auto mt-8 text-center text-xs text-zinc-600">
+          Fot Cabine © 2026 • Todos os direitos reservados
+        </p>
       </footer>
     </div>
   );
