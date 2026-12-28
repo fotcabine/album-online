@@ -48,12 +48,14 @@ const whatsappPlano = (plano: string, valor: string) =>
 const planos = [
   {
     nome: 'Digital',
+    chamada: 'O essencial, sem complicação',
+    resumo: 'Todas as fotos dos convidados reunidas num álbum só, direto do celular para você.',
     valor: 'R$ 59',
     nota: 'por evento',
     destaque: false,
     itens: [
       'Link exclusivo do seu evento',
-      'QR Code para os convidados enviarem fotos sem baixar app',
+      'QR Code para enviar fotos sem baixar app',
       'Cards em PDF inclusos',
       'Galeria online por 90 dias após o evento',
       'Download de todas as fotos',
@@ -62,14 +64,17 @@ const planos = [
   },
   {
     nome: 'Interativo',
+    chamada: 'Uma rede social na sua festa!',
+    resumo:
+      'Acesso liberado para todos os convidados comentarem e curtirem as fotos uns dos outros. A festa continua acontecendo dentro do álbum!',
     valor: 'R$ 79',
     nota: 'por evento',
     destaque: true,
-    selo: 'Mais completo online',
+    selo: 'O queridinho das festas',
     itens: [
       'Tudo do Digital, e mais:',
-      'Comentários nas fotos',
-      'Curtidas nas fotos',
+      '💬 Comentários em todas as fotos postadas',
+      '❤️ Curtidas para os melhores momentos',
       'Cards personalizados',
       '🎯 Desafios Surpresa no feed da festa',
       '📖 Álbum digital com fotos e recados dos convidados',
@@ -78,13 +83,16 @@ const planos = [
   },
   {
     nome: 'Combo com Equipamento Fot Cabine',
+    chamada: 'A experiência completa na festa',
+    resumo: 'O Interativo completo, com a nossa equipe levando os cards impressos para as mesas.',
     valor: 'R$ 89',
     nota: 'no combo com equipamento Fot Cabine',
     destaque: false,
     selo: 'Digital + Interativo',
     itens: [
       'Digital + Interativo completos: você não perde nada, só agrega',
-      'Até 40 cards 10x15 impressos e personalizados, distribuídos nas mesas pela nossa equipe',
+      'Até 40 cards 10x15 impressos e personalizados',
+      'Cards distribuídos nas mesas pela nossa equipe',
       'Apenas para cidades atendidas pela Fot Cabine',
     ],
     botao: 'Quero o Combo',
@@ -158,7 +166,7 @@ const faq = [
   {
     pergunta: 'Qual a diferença entre Digital, Interativo e Combo?',
     resposta:
-      'O Digital (R$ 59) tem link exclusivo, QR Code, cards em PDF, galeria por 90 dias e download de todas as fotos. O Interativo (R$ 79) inclui tudo do Digital e mais comentários, curtidas, cards personalizados, Desafios Surpresa e o álbum digital com fotos e recados. O Combo (R$ 89) é o Digital + Interativo completos com até 40 cards 10x15 impressos e personalizados distribuídos nas mesas pela nossa equipe, fechando qualquer equipamento do portfólio Fot Cabine — apenas para cidades atendidas pela Fot Cabine. Você não perde nada de um plano para o outro: só agrega.',
+      'O Digital (R$ 59) é o essencial: link exclusivo, QR Code, cards em PDF, galeria por 90 dias e download de todas as fotos. O Interativo (R$ 79) transforma o álbum numa rede social da sua festa: inclui tudo do Digital e libera comentários e curtidas para todos os convidados nas fotos uns dos outros, além de cards personalizados, Desafios Surpresa e o álbum digital com fotos e recados. O Combo (R$ 89) é o Digital + Interativo completos com até 40 cards 10x15 impressos e personalizados distribuídos nas mesas pela nossa equipe, fechando qualquer equipamento do portfólio Fot Cabine — apenas para cidades atendidas pela Fot Cabine. Você não perde nada de um plano para o outro: só agrega.',
   },
   {
     pergunta: 'Como funciona o combo com equipamento?',
@@ -421,7 +429,8 @@ function VitrinePage() {
               Valores <span className="text-[#FF6600]">sem surpresa</span>
             </h2>
             <p className="mt-3 text-zinc-400 max-w-2xl">
-              Pagamento único por evento. Compre agora e use na data da sua festa.
+              Pagamento único por evento. Escolha como a sua festa vai viver dentro do álbum:
+              só as fotos, a rede social completa ou a experiência com a nossa equipe no local.
             </p>
             <div className="mt-10 grid md:grid-cols-3 gap-6 items-stretch">
               {planos.map((plano) => (
@@ -435,7 +444,13 @@ function VitrinePage() {
                     </span>
                   )}
                   <h3 className="text-xl font-bold">{plano.nome}</h3>
-                  <p className={`mt-4 text-5xl font-black ${plano.destaque ? 'text-[#FF6600]' : ''}`}>
+                  <p
+                    className={`mt-3 font-black leading-tight ${plano.destaque ? 'text-3xl text-[#FF6600]' : 'text-2xl text-zinc-100'}`}
+                  >
+                    {plano.chamada}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-zinc-400">{plano.resumo}</p>
+                  <p className={`mt-6 text-5xl font-black ${plano.destaque ? 'text-[#FF6600]' : ''}`}>
                     {plano.valor}
                   </p>
                   <p className="text-sm text-zinc-500">{plano.nota}</p>
