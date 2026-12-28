@@ -18,7 +18,7 @@ export default function UploadClient({ slug }: { slug: string }) {
   const [generatingMessageCard, setGeneratingMessageCard] = useState(false);
   const [messageSentSuccess, setMessageSentSuccess] = useState(false);
 
-  // Estados do Envio de Fotos (sem campo de nome na tela)
+  // Estados do Envio de Fotos (nome do convidado aparece no feed)
   const [guestName, setGuestName] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -46,10 +46,11 @@ export default function UploadClient({ slug }: { slug: string }) {
           if (d) { setDesafio(d); setShowWelcomeMessage(false); }
           
           const hasLeftMessage = localStorage.getItem(`msg_sent_${data.id}`);
-          const savedGuestName = localStorage.getItem(`guest_name_${data.id}`);
+          const savedGuestName = localStorage.getItem('allmoments_guest_name') || localStorage.getItem(`guest_name_${data.id}`);
 
           if (savedGuestName) {
             setGuestName(savedGuestName);
+            setAuthorName(savedGuestName);
           }
 
           if (!hasLeftMessage) {
@@ -212,6 +213,7 @@ export default function UploadClient({ slug }: { slug: string }) {
 
       localStorage.setItem(`msg_sent_${event.id}`, 'true');
       localStorage.setItem(`guest_name_${event.id}`, authorName.trim());
+      localStorage.setItem('allmoments_guest_name', authorName.trim());
 
       setGuestName(authorName.trim());
       setMessageSentSuccess(true);
@@ -244,7 +246,11 @@ export default function UploadClient({ slug }: { slug: string }) {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedFiles.length === 0 || !event) return;
+    if (selectedFiles.length === 0 || !event || !guestName.trim()) return;
+    try {
+      localStorage.setItem('allmoments_guest_name', guestName.trim());
+      localStorage.setItem(`guest_name_${event.id}`, guestName.trim());
+    } catch { /* nome vale neste envio */ }
 
     setUploading(true);
     setUploadProgress(0);
@@ -270,7 +276,7 @@ export default function UploadClient({ slug }: { slug: string }) {
         const { data: inserted } = await supabase.from('photos').insert({
           event_id: event.id,
           image_url: publicUrlData.publicUrl,
-          guest_name: guestName.trim() || 'Convidado',
+          guest_name: guestName.trim(),
         }).select('id').maybeSingle();
         if (desafio && inserted?.id) {
           // Marca a foto como desafio cumprido e limpa o pendente, de forma
@@ -471,6 +477,18 @@ export default function UploadClient({ slug }: { slug: string }) {
           ) : (
             <form onSubmit={handleUpload} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5">
               <div>
+                <label className="block text-xs uppercase font-medium text-zinc-300 mb-2">Seu nome (aparece no feed)</label>
+                <input
+                  type="text"
+                  required
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Ex: Larissa Oliveira"
+                  maxLength={60}
+                  className="w-full bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-4 py-2.5 text-white placeholder-zinc-500 outline-none text-sm transition"
+                />
+              </div>
+              <div>
                 <div className="flex justify-between items-center mb-2">
                   <label className="block text-xs uppercase font-medium text-zinc-300">
                     Selecione suas fotos
@@ -533,7 +551,7 @@ export default function UploadClient({ slug }: { slug: string }) {
 
               <button
                 type="submit"
-                disabled={uploading || selectedFiles.length === 0}
+                disabled={uploading || selectedFiles.length === 0 || !guestName.trim()}
                 className="w-full bg-[#FF6600] hover:bg-[#E65C00] text-white font-semibold py-3.5 rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-[#FF6600]/25 text-sm"
               >
                 {uploading ? (
