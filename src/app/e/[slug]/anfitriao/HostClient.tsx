@@ -163,7 +163,14 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
               <div className="p-3 space-y-2">
                 <p className="text-xs text-zinc-400">{isMessageCard(p) ? '💬 Mensagem de ' : 'Foto de '}<strong className="text-white">{p.guest_name || 'Convidado'}</strong></p>
                 {temRecursosInterativos(event) && (
-                  <p className="text-xs text-zinc-400 inline-flex items-center gap-1"><Heart size={12} className="text-[#FF6600]" /> {likeCount(p.id)} curtidas</p>
+                  <p className="text-xs text-zinc-400">
+                    <span className="inline-flex items-center gap-1"><Heart size={12} className="text-[#FF6600]" /> {likeCount(p.id)} curtidas</span>
+                    {likeCount(p.id) > 0 && (
+                      <span className="block mt-0.5 text-zinc-500">
+                        Curtido por {likes.filter((l) => l.photo_id === p.id).map((l) => (l.guest_name || '').trim() || 'Convidado').join(', ')}
+                      </span>
+                    )}
+                  </p>
                 )}
                 {comments.filter((c) => c.photo_id === p.id).map((c) => (
                   <div key={c.id} className={`flex items-start justify-between gap-2 text-xs ${c.hidden ? 'opacity-50 line-through' : ''}`}>
