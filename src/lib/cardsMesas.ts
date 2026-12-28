@@ -40,7 +40,9 @@ export const MODELOS_CARDS: { id: ModeloCard; nome: string; descricao: string; f
 // às 16:34): card de mesa NÃO tem desafio — só ensina a acessar,
 // postar, comentar e curtir. Desafios Surpresa vivem só dentro do app.
 // Temas visuais delicados por tipo de evento permanecem.
-export type TipoPassoCard = 'casamento' | 'quinze-anos' | 'aniversario' | 'formatura' | 'corporativo';
+export type TipoPassoCard =
+  | 'floral-rose' | 'floral-amarelo' | 'folhagem-camera'
+  | 'escuro-elegante' | 'azul-simples' | 'claro-minimalista';
 
 export interface PassoCard { titulo: string; texto: string }
 
@@ -56,13 +58,31 @@ export function passosDoCard(interativo: boolean): PassoCard[] {
   ];
 }
 
+// Modelos delicados adaptados das referências enviadas por Felipe em
+// 28/12/2026 às 16:49 (floral aquarela, folhagem com câmera em linha e
+// QR na lente, cartões escuros/azuis simples com QR grande): mesma
+// linha, arte e textos próprios Fot Cabine, sempre com passo a passo.
 export const MODELOS_PASSO_A_PASSO: { id: TipoPassoCard; nome: string; titulo: string; subtitulo: string }[] = [
-  { id:'casamento', nome:'Casamento', titulo:'Como Participar', subtitulo:'Suas fotos fazem parte da nossa história' },
-  { id:'quinze-anos', nome:'15 Anos', titulo:'Como Participar', subtitulo:'Entre no álbum da debutante' },
-  { id:'aniversario', nome:'Aniversário', titulo:'Como Participar', subtitulo:'Ajude a guardar cada momento da festa' },
-  { id:'formatura', nome:'Formatura', titulo:'Como Participar', subtitulo:'Registre essa conquista com a gente' },
-  { id:'corporativo', nome:'Corporativo', titulo:'Como Participar', subtitulo:'Compartilhe os registros do encontro' },
+  { id:'floral-rose', nome:'Floral Rosé', titulo:'Como Participar', subtitulo:'Suas fotos fazem parte da nossa história' },
+  { id:'floral-amarelo', nome:'Floral Amarelo', titulo:'Como Participar', subtitulo:'Seu olhar também guarda este dia' },
+  { id:'folhagem-camera', nome:'Folhagem e Câmera', titulo:'Escaneie para Enviar', subtitulo:'Tire uma foto e compartilhe com a gente' },
+  { id:'escuro-elegante', nome:'Escuro Elegante', titulo:'Como Participar', subtitulo:'Queremos ver a festa pelo seu olhar' },
+  { id:'azul-simples', nome:'Azul Simples', titulo:'Tirou uma foto?', subtitulo:'Ela também faz parte da festa' },
+  { id:'claro-minimalista', nome:'Claro Minimalista', titulo:'Como Participar', subtitulo:'Compartilhe seus momentos com a gente' },
 ];
+
+// Temas antigos por tipo de evento viram o modelo delicado mais próximo.
+export function normalizarTipoPasso(valor?: string | null): TipoPassoCard {
+  const legado: Record<string, TipoPassoCard> = {
+    casamento: 'floral-rose',
+    'quinze-anos': 'floral-rose',
+    aniversario: 'floral-amarelo',
+    formatura: 'escuro-elegante',
+    corporativo: 'azul-simples',
+  };
+  if (valor && MODELOS_PASSO_A_PASSO.some((m) => m.id === valor)) return valor as TipoPassoCard;
+  return (valor && legado[valor]) || 'floral-rose';
+}
 
 export interface CardsMesasOpts {
   modelo?: ModeloCard;
@@ -609,61 +629,108 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.line(origemX + cardW, origemY + cardH - 4, origemX + cardW, origemY + cardH + 4);
   };
 
-  const TEMAS_PASSO: Record<TipoPassoCard, { fundo: Cor; texto: Cor; destaque: Cor; suave: Cor; petalas: Cor[] }> = {
-    casamento: { fundo:[253,248,243], texto:[92,58,64], destaque:[178,110,118], suave:[150,116,122], petalas:[[246,205,214],[240,184,196],[250,225,220]] },
-    'quinze-anos': { fundo:[253,245,245], texto:[110,66,78], destaque:[190,132,140], suave:[164,116,126], petalas:[[248,205,218],[242,184,205],[252,228,232]] },
-    aniversario: { fundo:[253,250,242], texto:[84,70,52], destaque:[196,138,92], suave:[140,122,98], petalas:[[248,216,180],[240,196,205],[220,232,205]] },
-    formatura: { fundo:[252,249,241], texto:[34,44,68], destaque:[176,141,87], suave:[128,116,92], petalas:[[238,222,190],[226,210,170],[248,240,220]] },
-    corporativo: { fundo:[251,250,246], texto:[34,48,72], destaque:[122,108,78], suave:[104,112,126], petalas:[[214,222,232],[200,212,226],[232,236,240]] },
+  interface TemaPasso {
+    fundo: Cor; texto: Cor; destaque: Cor; suave: Cor; escuro?: boolean;
+    petalas?: Cor[]; folhas?: boolean; camera?: boolean;
+  }
+  const TEMAS_PASSO: Record<TipoPassoCard, TemaPasso> = {
+    'floral-rose': { fundo:[253,248,243], texto:[92,58,64], destaque:[178,110,118], suave:[150,116,122], petalas:[[246,205,214],[238,170,188],[250,225,220]] },
+    'floral-amarelo': { fundo:[253,250,240], texto:[96,74,42], destaque:[190,148,72], suave:[150,128,92], petalas:[[250,222,150],[246,204,110],[252,236,190]] },
+    'folhagem-camera': { fundo:[252,251,246], texto:[52,62,50], destaque:[106,138,96], suave:[116,130,112], folhas:true, camera:true },
+    'escuro-elegante': { fundo:[36,34,36], texto:[246,240,232], destaque:[196,164,110], suave:[196,188,176], escuro:true },
+    'azul-simples': { fundo:[47,74,115], texto:[255,255,255], destaque:[168,196,232], suave:[205,220,240], escuro:true },
+    'claro-minimalista': { fundo:[253,251,246], texto:[52,46,38], destaque:[176,141,87], suave:[138,126,106] },
   };
-  const floresCanto = (x:number, y:number, petalas:Cor[], espelhar=false) => {
-    const rnd=(i:number,max:number)=>(((i*53+29)%97)/97)*max;
-    for(let i=0;i<16;i++){
-      pdf.setFillColor(...petalas[i%3]);
-      const dx=2+rnd(i,20), dy=2+rnd(i+20,16);
-      opacidade(0.5); pdf.circle(espelhar? x+cardW-dx : x+dx, y+dy, 1.1+(i%3)*0.55, 'F'); opacidade(1);
-      if(i%3===0){ pdf.setFillColor(196,214,188); pdf.circle(espelhar? x+cardW-dx-3 : x+dx+3, y+dy+3, 1.6, 'F'); }
+  // Flor aquarela própria: pétalas sobrepostas com transparência.
+  const flor = (cx:number, cy:number, r:number, petalas:Cor[]) => {
+    for (let i=0;i<6;i++) {
+      const a=(i/6)*Math.PI*2;
+      pdf.setFillColor(...petalas[i%3]); opacidade(0.55);
+      pdf.circle(cx+Math.cos(a)*r*0.62, cy+Math.sin(a)*r*0.62, r*0.62, 'F');
+      opacidade(1);
+    }
+    pdf.setFillColor(240,214,150); pdf.circle(cx,cy,r*0.3,'F');
+  };
+  const folhasCanto = (x:number, y:number, espelhar=false) => {
+    const verdes: Cor[] = [[148,176,140],[116,150,112],[176,198,166]];
+    pdf.setDrawColor(116,150,112); pdf.setLineWidth(0.35);
+    const baseX = espelhar ? x+cardW-3 : x+3;
+    pdf.line(baseX, y, espelhar ? x+cardW-14 : x+14, y+26);
+    for (let i=0;i<7;i++) {
+      const t=i/6, lx=baseX+(espelhar?-1:1)*(2+t*11), ly=y+3+t*22;
+      pdf.setFillColor(...verdes[i%3]); opacidade(0.8);
+      pdf.ellipse(lx+(espelhar?-3:3), ly, 4.6, 1.7, 'F');
+      opacidade(1);
+    }
+  };
+  const logoRodapePasso = (x:number, y:number, escuro?:boolean) => {
+    if (!escuro) return faixaLogo(x,y);
+    if (logo) {
+      const lw=17, lh=(logo.height/logo.width)*lw;
+      pdf.addImage(logo.dataUrl, formatoImg(logo), x+(cardW-lw)/2, y+cardH-lh-3.4, lw, lh);
     }
   };
   const desenharPassoAPasso = (x:number, y:number) => {
-    const modelo = MODELOS_PASSO_A_PASSO.find(m=>m.id===(opts.tipoPasso||'casamento'))!;
+    const modelo = MODELOS_PASSO_A_PASSO.find(m=>m.id===normalizarTipoPasso(opts.tipoPasso))!;
     const t = TEMAS_PASSO[modelo.id];
     pdf.setFillColor(...t.fundo); pdf.rect(x,y,cardW,cardH,'F');
-    floresCanto(x,y,t.petalas); floresCanto(x,y,t.petalas,true);
-    pdf.setDrawColor(...t.destaque); pdf.setLineWidth(0.3);
-    pdf.rect(x+3.2,y+3.2,cardW-6.4,cardH-6.4,'S');
-    pdf.setLineWidth(0.15); pdf.rect(x+4.8,y+4.8,cardW-9.6,cardH-9.6,'S');
-    pdf.setTextColor(...t.destaque); pdf.setFont('times','bold'); pdf.setFontSize(7);
-    pdf.text('P A S S O   A   P A S S O', x+cardW/2, y+13, {align:'center'});
-    pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(17);
-    pdf.text(modelo.titulo, x+cardW/2, y+22, {align:'center'});
-    divisor(x+cardW/2, y+26, t.destaque);
-    pdf.setFont('times','italic'); pdf.setFontSize(8.6); pdf.setTextColor(...t.suave);
-    pdf.text(pdf.splitTextToSize(modelo.subtitulo, cardW-24), x+cardW/2, y+31, {align:'center', lineHeightFactor:1.15});
-    pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(10);
-    pdf.text(pdf.splitTextToSize(titulo, cardW-18).slice(0,1), x+cardW/2, y+40, {align:'center'});
+    if (t.petalas) {
+      flor(x+7,y+7,6.5,t.petalas); flor(x+cardW-8,y+6,5.5,t.petalas);
+      flor(x+6,y+cardH-8,5,t.petalas); flor(x+cardW-7,y+cardH-7,7,t.petalas);
+      pdf.setDrawColor(...t.destaque); pdf.setLineWidth(0.25);
+      pdf.rect(x+3.2,y+3.2,cardW-6.4,cardH-6.4,'S');
+    }
+    if (t.folhas) { folhasCanto(x,y); folhasCanto(x,y,true); }
+    if (modelo.id==='claro-minimalista' || modelo.id==='escuro-elegante') {
+      pdf.setDrawColor(...t.destaque); pdf.setLineWidth(0.3);
+      pdf.rect(x+3.2,y+3.2,cardW-6.4,cardH-6.4,'S');
+      pdf.setLineWidth(0.15); pdf.rect(x+4.8,y+4.8,cardW-9.6,cardH-9.6,'S');
+    }
+    pdf.setTextColor(...t.destaque); pdf.setFont('times','bold'); pdf.setFontSize(6.8);
+    pdf.text('P A S S O   A   P A S S O', x+cardW/2, y+11, {align:'center'});
+    pdf.setTextColor(...t.texto); pdf.setFont('times','bold');
+    const tamTitulo = titulo.length>34?13.5:titulo.length>22?15.5:17.5;
+    pdf.setFontSize(tamTitulo);
+    pdf.text(pdf.splitTextToSize(titulo, cardW-20).slice(0,2), x+cardW/2, y+19, {align:'center', lineHeightFactor:1.05});
+    if (data) {
+      pdf.setTextColor(...t.suave); pdf.setFont('times','italic'); pdf.setFontSize(8.4);
+      pdf.text(data, x+cardW/2, y+27.5, {align:'center'});
+    }
+    pdf.setTextColor(...t.destaque); pdf.setFont('times','italic'); pdf.setFontSize(9.2);
+    pdf.text(pdf.splitTextToSize(modelo.subtitulo, cardW-22), x+cardW/2, y+33.5, {align:'center', lineHeightFactor:1.12});
 
-    // Passos numerados: acessar, nome, postar e (se Interativo) comentar/curtir.
-    let cy = y + 50;
-    for (const [i, passo] of passosDoCard(interativo).entries()) {
-      pdf.setFillColor(...t.destaque);
-      pdf.circle(x + 16, cy - 1.6, 4.6, 'F');
-      pdf.setTextColor(...BRANCO); pdf.setFont('helvetica','bold'); pdf.setFontSize(10);
-      pdf.text(String(i + 1), x + 16, cy + 0.6, { align: 'center' });
-      pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(11.5);
-      pdf.text(passo.titulo, x + 25, cy);
-      pdf.setTextColor(...t.suave); pdf.setFont('times','italic'); pdf.setFontSize(9);
-      pdf.text(passo.texto, x + 25, cy + 5);
-      cy += 13.5;
+    marcaDagua(x,y,t.escuro?BRANCO:t.destaque);
+    if (t.camera) {
+      // Câmera desenhada em linha, QR dentro da lente (referência 16:49).
+      pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(10.5);
+      pdf.text(modelo.titulo.toUpperCase(), x+cardW/2, y+41, {align:'center'});
+      pdf.setDrawColor(...t.texto); pdf.setLineWidth(0.55);
+      pdf.roundedRect(x+15, y+44, cardW-30, 42, 4, 4, 'S');
+      pdf.roundedRect(x+24, y+40.5, 13, 4.5, 1.6, 1.6, 'S');
+      pdf.circle(x+cardW-23, y+50, 2.6, 'S');
+      pdf.circle(x+cardW/2, y+65, 19.5, 'S');
+      placaQr(x+cardW/2, y+50.5, 29);
+    } else {
+      placaQr(x+cardW/2, y+40, 38, t.escuro?undefined:t.destaque);
     }
 
-    marcaDagua(x,y,t.destaque);
-    pdf.setTextColor(...t.suave); pdf.setFont('helvetica','normal'); pdf.setFontSize(7.2);
-    pdf.text('Comece por aqui — aponte a câmera:', x+cardW/2, y+104, {align:'center'});
-    placaQr(x+cardW/2, y+108, 17, t.destaque);
+    // Passo a passo numerado em duas colunas, curto e legível na mesa.
+    const passos = passosDoCard(interativo);
+    const colX = [x+9, x+53];
+    passos.forEach((passo,i)=>{
+      const cx=colX[i%2], cy=y+92+Math.floor(i/2)*17;
+      pdf.setFillColor(...t.destaque); pdf.circle(cx+3.4, cy-1.4, 3.4, 'F');
+      pdf.setTextColor(...BRANCO); pdf.setFont('helvetica','bold'); pdf.setFontSize(8);
+      pdf.text(String(i+1), cx+3.4, cy+0.5, {align:'center'});
+      pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(9.3);
+      pdf.text(pdf.splitTextToSize(passo.titulo, 33), cx+9, cy, {lineHeightFactor:1.05});
+      pdf.setTextColor(...t.suave); pdf.setFont('times','italic'); pdf.setFontSize(7.3);
+      pdf.text(pdf.splitTextToSize(passo.texto, 33), cx+9, cy+6.4, {lineHeightFactor:1.1});
+    });
+
     pdf.setTextColor(...t.suave); pdf.setFont('times','normal'); pdf.setFontSize(7.5);
-    pdf.text((titulo.includes('&') ? monograma() + (data ? '  •  ' + data : '') : data), x+cardW/2, y+130.5, {align:'center'});
-    faixaLogo(x,y);
+    pdf.text((titulo.includes('&') ? monograma() + (data ? '  •  ' + data : '') : data), x+cardW/2, y+129.5, {align:'center'});
+    logoRodapePasso(x,y,t.escuro);
   };
 
   const pagina = (desenhar:(x:number,y:number)=>void, espelhar=false) => {
