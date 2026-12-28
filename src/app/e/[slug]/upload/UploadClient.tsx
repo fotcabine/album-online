@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { UploadCloud, CheckCircle, Loader2, Image as ImageIcon, MessageSquareHeart, Send, ArrowRight } from 'lucide-react';
 import TesteEncerrado from '@/components/TesteEncerrado';
 import { ehEventoTeste, fotosRestantesTeste, limiteFotosTeste, testeExpirado } from '@/lib/teste';
+import { posicaoCapaCss, posicaoCapaDe } from '@/lib/fotoCapa';
 
 // embutido: dentro da aba "Enviar Fotos" da página do evento
 // (Felipe, 28/12/2026 às 16:49) — sem cabeçalho/rodapé próprios e, ao
@@ -418,8 +419,8 @@ export default function UploadClient({ slug, embutido = false, aoConcluir }: {
     <div className={`${embutido ? '' : 'min-h-screen'} bg-zinc-950 text-white relative flex flex-col justify-between selection:bg-[#FF6600]`}>
       {!embutido && event.bg_image_url && (
         <div
-          className="fixed inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-20 filter saturate-50 contrast-125 z-0"
-          style={{ backgroundImage: `url('${event.bg_image_url}')` }}
+          className="fixed inset-0 bg-cover bg-no-repeat pointer-events-none opacity-20 filter saturate-50 contrast-125 z-0"
+          style={{ backgroundImage: `url('${event.bg_image_url}')`, backgroundPosition: posicaoCapaCss(posicaoCapaDe(event)) }}
         />
       )}
       {!embutido && <div className="fixed inset-0 bg-gradient-to-b from-black/85 via-black/60 to-black/90 pointer-events-none z-0" />}
