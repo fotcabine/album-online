@@ -32,6 +32,17 @@ export default function UploadClient({ slug }: { slug: string }) {
   const [fotosNoTeste, setFotosNoTeste] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const voltarTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Ao terminar o envio, volta sozinho ao álbum atualizado, com a
+  // última foto postada no topo (Felipe, 28/12/2026 às 16:34).
+  useEffect(() => {
+    if (!uploadComplete) return;
+    voltarTimerRef.current = setTimeout(() => {
+      window.location.href = `/e/${currentSlug}?nova=1`;
+    }, 1800);
+    return () => { if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current); };
+  }, [uploadComplete, currentSlug]);
 
   useEffect(() => {
     async function loadEvent() {
@@ -55,8 +66,11 @@ export default function UploadClient({ slug }: { slug: string }) {
               (existentes || []).filter((p: any) => !String(p.image_url || '').includes('/mensagem-')).length,
             );
           }
-          const d = new URLSearchParams(window.location.search).get('desafio') || sessionStorage.getItem(`desafio_pendente_${data.id}`);
+          const params = new URLSearchParams(window.location.search);
+          const d = params.get('desafio') || sessionStorage.getItem(`desafio_pendente_${data.id}`);
           if (d) { setDesafio(d); setShowWelcomeMessage(false); }
+          // QR Code: direto para enviar fotos, sem tela de recado antes.
+          const veioDoQr = params.get('origem') === 'qr' || params.get('enviar') === '1';
           
           const hasLeftMessage = localStorage.getItem(`msg_sent_${data.id}`);
           const savedGuestName = localStorage.getItem('allmoments_guest_name') || localStorage.getItem(`guest_name_${data.id}`);
@@ -66,11 +80,7 @@ export default function UploadClient({ slug }: { slug: string }) {
             setAuthorName(savedGuestName);
           }
 
-          if (!hasLeftMessage) {
-            setShowWelcomeMessage(true);
-          } else {
-            setShowWelcomeMessage(false);
-          }
+          setShowWelcomeMessage(!hasLeftMessage && !d && !veioDoQr);
         }
       } catch (err) {
         console.error(err);
@@ -362,7 +372,11 @@ export default function UploadClient({ slug }: { slug: string }) {
 
     setUploading(false);
     if (bloqueado) setLimitWarning(bloqueado);
-    if (completed > 0) setUploadComplete(true);
+    if (completed > 0) {
+      // Primeira vez concluída: próximos QRs abrem o feed direto.
+      try { localStorage.setItem(`allmoments_qr_envio_${event.id}`, 'true'); } catch { /* ok */ }
+      setUploadComplete(true);
+    }
     else if (!bloqueado) setLimitWarning('Não foi possível enviar as fotos. Tente de novo.');
   };
 
@@ -537,17 +551,18 @@ export default function UploadClient({ slug }: { slug: string }) {
               <div>
                 <h2 className="text-xl font-bold text-white">Fotos Recebidas!</h2>
                 <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Suas fotos foram enviadas com sucesso e já estão no álbum oficial do evento.
+                  Suas fotos já estão no álbum. Voltando ao álbum atualizado, com sua foto no topo...
                 </p>
               </div>
               <a
-                href={`/e/${currentSlug}`}
+                href={`/e/${currentSlug}?nova=1`}
                 className="flex w-full items-center justify-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white py-3.5 rounded-xl transition text-sm font-bold shadow-lg shadow-[#FF6600]/25 cursor-pointer"
               >
-                Ver o álbum <ArrowRight size={16} />
+                Ver o álbum atualizado <ArrowRight size={16} />
               </a>
               <button
                 onClick={() => {
+                  if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current);
                   setUploadComplete(false);
                   setSelectedFiles([]);
                   setUploadProgress(0);
