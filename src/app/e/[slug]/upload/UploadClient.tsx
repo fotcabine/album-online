@@ -405,8 +405,16 @@ export default function UploadClient({ slug }: { slug: string }) {
             </div>
 
             {messageSentSuccess ? (
-              <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs py-3 rounded-xl text-center font-medium flex items-center justify-center gap-1.5">
-                <CheckCircle size={16} /> Mensagem gravada no álbum com sucesso!
+              <div className="space-y-2">
+                <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs py-3 rounded-xl text-center font-medium flex items-center justify-center gap-1.5">
+                  <CheckCircle size={16} /> Mensagem gravada no álbum com sucesso!
+                </div>
+                <a
+                  href={`/e/${currentSlug}`}
+                  className="flex w-full items-center justify-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white py-3 rounded-xl transition text-sm font-bold cursor-pointer"
+                >
+                  Ver o álbum <ArrowRight size={16} />
+                </a>
               </div>
             ) : (
               <div className="space-y-2 pt-2">
@@ -441,6 +449,9 @@ export default function UploadClient({ slug }: { slug: string }) {
         </main>
       ) : (
         <main className="relative z-10 max-w-lg mx-auto w-full p-6 flex-1 flex flex-col justify-center">
+          <a href={`/e/${currentSlug}`} className="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-[#FF6600] transition">
+            ← Voltar ao álbum
+          </a>
           <div className="text-center mb-6">
             <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>
             <p className="text-xs text-zinc-400 mt-1">Envie até 3 fotos tiradas na festa para o álbum</p>
@@ -462,6 +473,12 @@ export default function UploadClient({ slug }: { slug: string }) {
                   Suas fotos foram enviadas com sucesso e já estão no álbum oficial do evento.
                 </p>
               </div>
+              <a
+                href={`/e/${currentSlug}`}
+                className="flex w-full items-center justify-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white py-3.5 rounded-xl transition text-sm font-bold shadow-lg shadow-[#FF6600]/25 cursor-pointer"
+              >
+                Ver o álbum <ArrowRight size={16} />
+              </a>
               <button
                 onClick={() => {
                   setUploadComplete(false);
@@ -469,9 +486,9 @@ export default function UploadClient({ slug }: { slug: string }) {
                   setUploadProgress(0);
                   setLimitWarning(null);
                 }}
-                className="w-full bg-[#FF6600] hover:bg-[#E65C00] text-white py-3 rounded-xl transition text-xs font-semibold shadow-lg shadow-[#FF6600]/25 cursor-pointer"
+                className="w-full border border-zinc-700 hover:border-[#FF6600] text-zinc-200 hover:text-white py-3 rounded-xl transition text-xs font-semibold cursor-pointer"
               >
-                Enviar Outras Fotos
+                Enviar outras fotos
               </button>
             </div>
           ) : (
