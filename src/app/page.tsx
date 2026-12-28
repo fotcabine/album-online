@@ -109,7 +109,7 @@ const faq = [
   {
     pergunta: 'Vocês atendem em quais cidades?',
     resposta:
-      'Em todas! O ALL MOMENTS é administrado a distância, sem barreira geográfica: você recebe o link e os cards do seu evento e usa em qualquer cidade do Brasil.',
+      'Em todas! O ALL MOMENTS é administrado a distância: você recebe o link e os cards do seu evento e usa em qualquer cidade do Brasil.',
   },
 ];
 
@@ -407,8 +407,8 @@ function VitrinePage() {
           />
           <div className="text-center md:text-left space-y-1">
             <p>ALL MOMENTS é um serviço da Fot Cabine • Desde 2014 • Família Teixeira</p>
-            <p>Atendimento online para todo o Brasil — sem barreira geográfica</p>
-            <p>Já tem um evento? O acesso às fotos é pelo link exclusivo enviado para o seu evento.</p>
+            <p>Atendimento online para todo o Brasil</p>
+            <p>Já tem um evento? O acesso às fotos é pelo link exclusivo enviado para a contratante.</p>
           </div>
           <div className="flex flex-col items-center md:items-end gap-1">
             <a href="https://fotcabine.com.br" className="text-zinc-300 hover:text-[#FF6600]">
