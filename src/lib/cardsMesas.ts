@@ -1,11 +1,20 @@
 // ALL MOMENTS — cards de mesa personalizados, gerados pelo sistema.
 // Pedido de Felipe (28/12/2026): a cliente não precisa criar arte;
 // ela informa nomes/título, data e foto de fundo, e o sistema monta
-// os cards a partir deste modelo Fot Cabine preto e laranja.
+// os cards a partir de modelos de papelaria de convite (direção de
+// Felipe em 28/12/2026 às 16:21: cards delicados, sem seguir o padrão
+// de cores da casa; só a logo completa, discreta, como assinatura).
+// Linha observada no carrossel do concorrente (28/12/2026): papelaria
+// clara sem foto, moldura fina, título serifado, ornamento floral nos
+// cantos e iniciais+data no rodapé. Seguimos a linha com arte própria:
+// maioria dos modelos SEM foto, QR grande e central como protagonista,
+// monograma de iniciais e filetes finos. Só "Foto em Moldura" usa foto;
+// um modelo mantém a identidade preto e laranja, para quem quiser.
 // PDF A4 com 4 cards (2 x 2), tamanho nominal 10x15 e marcas de corte.
 // No teste grátis, cada card sai com marca d'água discreta.
 
 import QRCode from 'qrcode';
+import { DESAFIOS, type TipoEvento } from './desafios';
 import { carregarImagemNavegador, type ImageLoader, type LoadedImage } from './albumRecados';
 
 export type ModeloCard =
@@ -17,15 +26,36 @@ export type ModeloCard =
 // 28/12/2026; arte e frases próprias Fot Cabine). Cada modelo traz uma
 // frase curta de convite; a linha "sem baixar app" entra em todos.
 export const MODELOS_CARDS: { id: ModeloCard; nome: string; descricao: string; frase: string }[] = [
+  { id: 'claro-elegante', nome: 'Claro Elegante', descricao: 'Convite clássico em creme e dourado', frase: 'Compartilhe o seu olhar deste dia tão especial' },
+  { id: 'casamento-romantico', nome: 'Casamento Romântico', descricao: 'Floral suave em aquarela', frase: 'O amor está no ar... e nas suas fotos!' },
+  { id: 'foto-cheia', nome: 'Foto em Moldura', descricao: 'Sua foto como convite', frase: 'Guarde este dia também pelo seu olhar' },
+  { id: 'minimalista', nome: 'Minimalista', descricao: 'Creme, filete fino e serifada', frase: 'Aponte a câmera e poste suas fotos' },
+  { id: 'quinze-anos-glam', nome: '15 Anos', descricao: 'Blush, rosé e brilho discreto', frase: 'Entra no feed da debutante!' },
+  { id: 'aniversario-divertido', nome: 'Aniversário', descricao: 'Confetes em tons pastel', frase: 'Você é o fotógrafo oficial da festa!' },
+  { id: 'corporativo', nome: 'Corporativo', descricao: 'Marfim e azul-marinho, sóbrio', frase: 'Registre os melhores momentos do nosso encontro' },
+  { id: 'formatura', nome: 'Formatura', descricao: 'Creme, marinho e dourado fino', frase: 'Essa conquista merece todos os olhares!' },
   { id: 'preto-laranja', nome: 'Preto e Laranja', descricao: 'Identidade Fot Cabine', frase: 'Aponte a câmera e entre na rede social da festa!' },
-  { id: 'casamento-romantico', nome: 'Casamento Romântico', descricao: 'Floral e serifado suave', frase: 'O amor está no ar... e nas suas fotos!' },
-  { id: 'quinze-anos-glam', nome: '15 Anos Glam', descricao: 'Brilho, dourado e rosa', frase: 'Entra no feed da debutante!' },
-  { id: 'aniversario-divertido', nome: 'Aniversário Divertido', descricao: 'Confetes coloridos', frase: 'Você é o fotógrafo oficial da festa!' },
-  { id: 'corporativo', nome: 'Corporativo', descricao: 'Limpo e profissional', frase: 'Registre os melhores momentos do nosso encontro' },
-  { id: 'formatura', nome: 'Formatura', descricao: 'Preto e dourado acadêmico', frase: 'Essa conquista merece todos os olhares!' },
-  { id: 'claro-elegante', nome: 'Claro Elegante', descricao: 'Ideal para casamento', frase: 'Compartilhe o seu olhar deste dia tão especial' },
-  { id: 'foto-cheia', nome: 'Foto Cheia', descricao: 'Sua foto em destaque', frase: 'Aponte a câmera e entre na rede social da festa!' },
-  { id: 'minimalista', nome: 'Minimalista', descricao: 'Branco e preto, direto', frase: 'Aponte a câmera e poste suas fotos' },
+];
+
+// Cards de DESAFIO imprimíveis (referência delicada enviada por Felipe
+// em 28/12/2026 às 16:28; arte e frases próprias, sem copiar a referência).
+export type TipoDesafioCard = 'casamento' | 'quinze-anos' | 'aniversario' | 'formatura' | 'corporativo';
+// Checklist: seleção dos desafios JÁ definidos no app (src/lib/desafios.ts,
+// lista aprovada por Felipe) — nenhuma lista nova é criada aqui.
+const TIPO_NO_APP: Record<TipoDesafioCard, TipoEvento> = {
+  casamento: 'casamento', 'quinze-anos': '15anos', aniversario: 'aniversario',
+  formatura: 'formatura', corporativo: 'corporativo',
+};
+export function momentosDoCard(tipo: TipoDesafioCard): string[] {
+  const lista = DESAFIOS[TIPO_NO_APP[tipo]];
+  return [0, 1, 3, 4, 6, 8, 10, 12].map((i) => lista[i]).filter(Boolean);
+}
+export const MODELOS_DESAFIO: { id: TipoDesafioCard; nome: string; titulo: string; subtitulo: string }[] = [
+  { id:'casamento', nome:'Casamento', titulo:'Caça aos Momentos', subtitulo:'Use a câmera sem medo e guarde o amor em cada clique' },
+  { id:'quinze-anos', nome:'15 Anos', titulo:'Missão Debutante', subtitulo:'Entre no feed e capture a noite dos sonhos' },
+  { id:'aniversario', nome:'Aniversário', titulo:'Desafio da Festa', subtitulo:'Você é o fotógrafo oficial: capture tudo!' },
+  { id:'formatura', nome:'Formatura', titulo:'Missão Conquista', subtitulo:'Essa vitória merece todos os olhares' },
+  { id:'corporativo', nome:'Corporativo', titulo:'Desafio do Encontro', subtitulo:'Registre os bastidores e os bons momentos' },
 ];
 
 export interface CardsMesasOpts {
@@ -36,6 +66,11 @@ export interface CardsMesasOpts {
   fotoFundoUrl?: string | null;
   logoUrl?: string;
   marcaDagua?: boolean;
+  tipoDesafio?: TipoDesafioCard;
+  /** PDF só com cards de desafio (sem a frente QR). */
+  somenteDesafios?: boolean;
+  /** Frente = card QR escolhido; verso = card de desafio (duplex). */
+  frenteVersoDesafios?: boolean;
   carregarImagem?: ImageLoader;
 }
 
@@ -100,7 +135,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
   const titulo = textoPdf(opts.titulo || 'Nosso evento');
   const data = formatarData(opts.dataEvento);
   const instrucao =
-    MODELOS_CARDS.find((m) => m.id === (opts.modelo || 'preto-laranja'))?.frase ||
+    MODELOS_CARDS.find((m) => m.id === (opts.modelo || 'claro-elegante'))?.frase ||
     'Aponte a câmera e entre na rede social da festa!';
 
   const opacidade = (valor: number) => {
@@ -155,13 +190,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.rect(x, y, cardW, cardH, 'F');
 
     const fotoH = 43;
-    if (foto) {
-      imagemCobrir(foto, x, y, cardW, fotoH);
-      opacidade(0.38);
-      pdf.setFillColor(0, 0, 0);
-      pdf.rect(x, y, cardW, fotoH, 'F');
-      opacidade(1);
-    } else {
+    {
       pdf.setFillColor(24, 24, 27);
       pdf.rect(x, y, cardW, fotoH, 'F');
       pdf.setFillColor(...LARANJA);
@@ -208,7 +237,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     marcaDagua(x, y);
 
     // QR em placa branca para leitura rápida mesmo com pouca luz.
-    const qr = 43;
+    const qr = 44;
     const qrX = x + (cardW - qr) / 2;
     const qrY = y + 68;
     pdf.setFillColor(...BRANCO);
@@ -250,15 +279,19 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.addImage(qrDataUrl, 'PNG', qrX, qrY, qr, qr);
   };
 
-  // Logo completa original sempre sobre faixa preta nos modelos claros,
-  // para não alterar a arte.
+  // Logo completa original como assinatura discreta no rodapé dos
+  // modelos de convite: selo preto mínimo, arte sem alteração.
   const faixaLogo = (x: number, y: number) => {
+    const seloW = 21;
+    const seloH = 12.5;
+    const seloX = x + (cardW - seloW) / 2;
+    const seloY = y + cardH - seloH - 2.6;
     pdf.setFillColor(...PRETO);
-    pdf.rect(x, y + cardH - 17, cardW, 17, 'F');
+    pdf.roundedRect(seloX, seloY, seloW, seloH, 1.6, 1.6, 'F');
     if (logo) {
-      const lw = 18;
+      const lw = 13.5;
       const lh = (logo.height / logo.width) * lw;
-      pdf.addImage(logo.dataUrl, formatoImg(logo), x + (cardW - lw) / 2, y + cardH - 17 + (17 - lh) / 2, lw, lh);
+      pdf.addImage(logo.dataUrl, formatoImg(logo), x + (cardW - lw) / 2, seloY + (seloH - lh) / 2, lw, lh);
     }
   };
 
@@ -272,121 +305,147 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     });
   };
 
+  const monograma = () => {
+    const partes = titulo.split(/\s*(?:&|e|\+)\s*/i).filter(Boolean);
+    const ini = partes.slice(0, 2).map((w) => w.trim().charAt(0).toUpperCase()).join(' & ');
+    return ini || titulo.charAt(0).toUpperCase();
+  };
+  const divisor = (cx: number, yDiv: number, cor: [number,number,number]) => {
+    pdf.setDrawColor(...cor); pdf.setLineWidth(0.25);
+    pdf.line(cx - 16, yDiv, cx - 3, yDiv); pdf.line(cx + 3, yDiv, cx + 16, yDiv);
+    pdf.setFillColor(...cor);
+    pdf.triangle(cx, yDiv - 1.6, cx + 1.6, yDiv, cx, yDiv + 1.6, 'F');
+    pdf.triangle(cx, yDiv - 1.6, cx - 1.6, yDiv, cx, yDiv + 1.6, 'F');
+  };
+  const rodapeIniciais = (x: number, y: number, cor: [number,number,number]) => {
+    pdf.setTextColor(...cor); pdf.setFont('times', 'normal'); pdf.setFontSize(7.5);
+    pdf.text(monograma() + (data ? '  •  ' + data : ''), x + cardW / 2, y + cardH - 17.5, { align: 'center' });
+  };
+
   const desenharClaroElegante = (x: number, y: number) => {
     pdf.setFillColor(250, 247, 240);
     pdf.rect(x, y, cardW, cardH, 'F');
     pdf.setDrawColor(...OURO);
-    pdf.setLineWidth(0.4);
-    pdf.rect(x + 3, y + 3, cardW - 6, cardH - 20, 'S');
-    if (foto) imagemCobrir(foto, x + 6, y + 6, cardW - 12, 34);
+    pdf.setLineWidth(0.35);
+    pdf.rect(x + 3.2, y + 3.2, cardW - 6.4, cardH - 6.4, 'S');
+    pdf.setLineWidth(0.16);
+    pdf.rect(x + 4.8, y + 4.8, cardW - 9.6, cardH - 9.6, 'S');
     pdf.setTextColor(...OURO);
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(11);
+    pdf.text(monograma(), x + cardW / 2, y + 16, { align: 'center' });
+    divisor(x + cardW / 2, y + 20.5, OURO);
     pdf.setFont('times', 'bold');
     pdf.setFontSize(7.5);
-    pdf.text('A L L   M O M E N T S', x + cardW / 2, y + 46, { align: 'center' });
-    tituloCentral(x, y + 54, ESCURO, 'times');
+    pdf.text('A L L   M O M E N T S', x + cardW / 2, y + 27, { align: 'center' });
+    tituloCentral(x, y + 37, ESCURO, 'times');
     if (data) {
       pdf.setTextColor(...OURO);
       pdf.setFont('times', 'italic');
       pdf.setFontSize(9);
-      pdf.text(data, x + cardW / 2, y + 62, { align: 'center' });
+      pdf.text(data, x + cardW / 2, y + 45, { align: 'center' });
     }
     pdf.setTextColor(90, 82, 70);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8.6);
-    pdf.text(pdf.splitTextToSize(instrucao, cardW - 18), x + cardW / 2, y + 69, {
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(9.4);
+    pdf.text(pdf.splitTextToSize(instrucao, cardW - 18), x + cardW / 2, y + 53, {
       align: 'center', lineHeightFactor: 1.12,
     });
     marcaDagua(x, y, OURO);
-    placaQr(x + cardW / 2, y + 80, 36, OURO);
+    placaQr(x + cardW / 2, y + 62, 44, OURO);
     pdf.setTextColor(120, 110, 95);
     pdf.setFontSize(7);
-    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 122, { align: 'center' });
+    pdf.text('Aponte a câmera para o QR Code', x + cardW / 2, y + 112, { align: 'center' });
+    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 117.5, { align: 'center' });
+    rodapeIniciais(x, y, OURO);
     faixaLogo(x, y);
   };
 
   const desenharFotoCheia = (x: number, y: number) => {
-    pdf.setFillColor(...PRETO);
+    // Foto em moldura de convite: papel creme, filete dourado fino e a
+    // foto da cliente emoldurada; QR em cartão claro abaixo.
+    pdf.setFillColor(252, 249, 243);
     pdf.rect(x, y, cardW, cardH, 'F');
+    pdf.setDrawColor(...OURO);
+    pdf.setLineWidth(0.3);
+    pdf.rect(x + 3.2, y + 3.2, cardW - 6.4, cardH - 6.4, 'S');
+    pdf.setLineWidth(0.15);
+    pdf.rect(x + 4.8, y + 4.8, cardW - 9.6, cardH - 9.6, 'S');
     if (foto) {
-      imagemCobrir(foto, x, y, cardW, cardH);
+      imagemCobrir(foto, x + 8, y + 8, cardW - 16, 46);
+      pdf.setDrawColor(...OURO);
+      pdf.setLineWidth(0.25);
+      pdf.rect(x + 8, y + 8, cardW - 16, 46, 'S');
     } else {
-      pdf.setFillColor(24, 24, 27);
-      pdf.rect(x, y, cardW, cardH, 'F');
-      pdf.setFillColor(...LARANJA);
-      pdf.circle(x + 16, y + 30, 24, 'F');
-      pdf.circle(x + cardW - 8, y + 90, 18, 'F');
+      pdf.setFillColor(243, 236, 224);
+      pdf.rect(x + 8, y + 8, cardW - 16, 46, 'F');
+      pdf.setDrawColor(...OURO);
+      pdf.rect(x + 8, y + 8, cardW - 16, 46, 'S');
     }
-    // Véu escuro para leitura do texto sobre a foto.
-    opacidade(0.45);
-    pdf.setFillColor(0, 0, 0);
-    pdf.rect(x, y, cardW, 52, 'F');
-    pdf.rect(x, y + cardH - 20, cardW, 20, 'F');
-    opacidade(1);
-    pdf.setTextColor(...LARANJA);
-    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(...OURO);
+    pdf.setFont('times', 'bold');
     pdf.setFontSize(7.2);
-    pdf.text('A L L   M O M E N T S', x + cardW / 2, y + 10, { align: 'center' });
-    tituloCentral(x, y + 19, BRANCO);
+    pdf.text('A L L   M O M E N T S', x + cardW / 2, y + 61, { align: 'center' });
+    tituloCentral(x, y + 69, ESCURO, 'times');
     if (data) {
-      pdf.setTextColor(255, 214, 178);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8.5);
-      pdf.text(data, x + cardW / 2, y + 34, { align: 'center' });
+      pdf.setTextColor(138, 116, 82);
+      pdf.setFont('times', 'italic');
+      pdf.setFontSize(8.8);
+      pdf.text(data, x + cardW / 2, y + 76.5, { align: 'center' });
     }
-    marcaDagua(x, y);
-    // QR em cartão branco no centro.
-    const cartaoY = y + 58;
-    pdf.setFillColor(...BRANCO);
-    pdf.roundedRect(x + 14, cartaoY, cardW - 28, 66, 3, 3, 'F');
-    placaQr(x + cardW / 2, cartaoY + 4, 38);
-    pdf.setTextColor(40, 40, 46);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(7.8);
-    pdf.text(pdf.splitTextToSize(instrucao, cardW - 36), x + cardW / 2, cartaoY + 48, {
-      align: 'center', lineHeightFactor: 1.1,
+    marcaDagua(x, y, OURO);
+    placaQr(x + cardW / 2, y + 81, 31, OURO);
+    pdf.setTextColor(96, 86, 72);
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(8.4);
+    pdf.text(pdf.splitTextToSize(instrucao, cardW - 22), x + cardW / 2, y + 118, {
+      align: 'center', lineHeightFactor: 1.12,
     });
-    if (logo) {
-      const lw = 19;
-      const lh = (logo.height / logo.width) * lw;
-      pdf.addImage(logo.dataUrl, formatoImg(logo), x + (cardW - lw) / 2, y + cardH - 20 + (20 - lh) / 2, lw, lh);
-    }
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(6.9);
+    pdf.setTextColor(130, 118, 100);
+    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 126, { align: 'center' });
+    faixaLogo(x, y);
   };
 
   const desenharMinimalista = (x: number, y: number) => {
-    pdf.setFillColor(...BRANCO);
+    // Papelaria minimalista: marfim, serifada e um filete dourado fino.
+    pdf.setFillColor(253, 251, 246);
     pdf.rect(x, y, cardW, cardH, 'F');
-    pdf.setTextColor(120, 120, 128);
-    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(150, 128, 92);
+    pdf.setFont('times', 'bold');
     pdf.setFontSize(7);
-    pdf.text('ALL MOMENTS', x + 9, y + 13);
-    pdf.setFillColor(...LARANJA);
-    pdf.rect(x + 9, y + 16, 14, 1.6, 'F');
-    pdf.setTextColor(15, 15, 18);
-    pdf.setFont('helvetica', 'bold');
-    const tam = titulo.length > 36 ? 17 : titulo.length > 22 ? 20 : 24;
+    pdf.text('A L L   M O M E N T S', x + 10, y + 14);
+    pdf.setDrawColor(...OURO);
+    pdf.setLineWidth(0.3);
+    pdf.line(x + 10, y + 17.5, x + 24, y + 17.5);
+    pdf.setTextColor(52, 46, 38);
+    pdf.setFont('times', 'bold');
+    const tam = titulo.length > 36 ? 16 : titulo.length > 22 ? 19 : 22;
     pdf.setFontSize(tam);
-    pdf.text(pdf.splitTextToSize(titulo, cardW - 18).slice(0, 3), x + 9, y + 28, {
-      lineHeightFactor: 1.05,
+    pdf.text(pdf.splitTextToSize(titulo, cardW - 20).slice(0, 3), x + 10, y + 28, {
+      lineHeightFactor: 1.08,
     });
     if (data) {
-      pdf.setTextColor(110, 110, 118);
-      pdf.setFont('helvetica', 'normal');
+      pdf.setTextColor(138, 120, 94);
+      pdf.setFont('times', 'italic');
       pdf.setFontSize(9.5);
-      pdf.text(data, x + 9, y + 52);
+      pdf.text(data, x + 10, y + 51);
     }
-    if (foto) imagemCobrir(foto, x + 9, y + 57, cardW - 18, 22);
-    marcaDagua(x, y, [150, 150, 158]);
-    placaQr(x + 9 + 19, y + 84, 38, [220, 220, 226]);
-    pdf.setTextColor(40, 40, 46);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8.4);
-    pdf.text(pdf.splitTextToSize(instrucao, 38), x + 56, y + 92, { lineHeightFactor: 1.15 });
-    pdf.setTextColor(130, 130, 138);
+    pdf.setTextColor(150, 128, 92);
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(11);
+    pdf.text(monograma(), x + 10, y + 62);
+    marcaDagua(x, y, OURO);
+    placaQr(x + cardW / 2, y + 68, 42, [216, 201, 172]);
+    pdf.setTextColor(72, 63, 50);
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(9.2);
+    pdf.text(pdf.splitTextToSize(instrucao, cardW - 20), x + cardW / 2, y + 118, { align: 'center', lineHeightFactor: 1.18 });
+    pdf.setTextColor(138, 126, 106);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(6.8);
-    pdf.text(pdf.splitTextToSize('Sem baixar app. Comente e curta as fotos.', 38), x + 56, y + 112, {
-      lineHeightFactor: 1.15,
-    });
+    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 126, { align: 'center' });
     faixaLogo(x, y);
   };
 
@@ -398,10 +457,10 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
   }
   const TEMAS: Partial<Record<ModeloCard, Tema>> = {
     'casamento-romantico': { fundo: [253, 246, 244], texto: [92, 58, 64], destaque: [190, 120, 130], suave: [150, 116, 122], fonte: 'times', decoracao: 'floral' },
-    'quinze-anos-glam': { fundo: [26, 12, 32], texto: [255, 240, 248], destaque: [236, 180, 92], suave: [244, 194, 215], fonte: 'helvetica', escuro: true, decoracao: 'glam' },
-    'aniversario-divertido': { fundo: [255, 252, 245], texto: [35, 35, 60], destaque: [255, 102, 0], suave: [90, 90, 120], fonte: 'helvetica', decoracao: 'confetes' },
-    'corporativo': { fundo: [248, 250, 252], texto: [15, 35, 64], destaque: [22, 82, 160], suave: [90, 105, 125], fonte: 'helvetica', decoracao: 'corporativo' },
-    'formatura': { fundo: [14, 14, 18], texto: [250, 244, 226], destaque: [201, 162, 75], suave: [216, 199, 160], fonte: 'times', escuro: true, decoracao: 'formatura' },
+    'quinze-anos-glam': { fundo: [253, 244, 243], texto: [110, 66, 78], destaque: [190, 132, 110], suave: [164, 116, 126], fonte: 'times', decoracao: 'glam' },
+    'aniversario-divertido': { fundo: [253, 250, 242], texto: [84, 70, 52], destaque: [196, 138, 92], suave: [140, 122, 98], fonte: 'times', decoracao: 'confetes' },
+    'corporativo': { fundo: [251, 250, 246], texto: [34, 48, 72], destaque: [122, 108, 78], suave: [104, 112, 126], fonte: 'times', decoracao: 'corporativo' },
+    'formatura': { fundo: [252, 249, 241], texto: [34, 44, 68], destaque: [176, 141, 87], suave: [128, 116, 92], fonte: 'times', decoracao: 'formatura' },
   };
 
   const decorar = (t: Tema, x: number, y: number) => {
@@ -415,39 +474,43 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
         pdf.circle(cx, y + 4 + rnd(i + 20, 20), 2.4 + (i % 3), 'F');
       }
       pdf.setDrawColor(...t.destaque); pdf.setLineWidth(0.3);
-      pdf.rect(x + 3.5, y + 3.5, cardW - 7, cardH - 24, 'S');
+      pdf.rect(x + 3.2, y + 3.2, cardW - 6.4, cardH - 6.4, 'S');
+      pdf.setLineWidth(0.15);
+      pdf.rect(x + 4.8, y + 4.8, cardW - 9.6, cardH - 9.6, 'S');
     } else if (t.decoracao === 'glam') {
       // Brilhos: losangos dourados e pontos rosas.
       for (let i = 0; i < 26; i++) {
         const cx = x + 5 + rnd(i, cardW - 10), cy = y + 4 + rnd(i + 30, cardH - 30);
         if (i % 3 === 0) {
-          pdf.setFillColor(236, 180, 92);
+          pdf.setFillColor(205, 160, 116);
           pdf.triangle(cx, cy - 1.8, cx + 1.1, cy, cx, cy + 1.8, 'F');
           pdf.triangle(cx, cy - 1.8, cx - 1.1, cy, cx, cy + 1.8, 'F');
         } else {
-          pdf.setFillColor(i % 3 === 1 ? 244 : 255, i % 3 === 1 ? 150 : 214, i % 3 === 1 ? 200 : 235);
+          pdf.setFillColor(i % 3 === 1 ? 232 : 244, i % 3 === 1 ? 178 : 205, i % 3 === 1 ? 190 : 198);
           pdf.circle(cx, cy, 0.55, 'F');
         }
       }
     } else if (t.decoracao === 'confetes') {
-      const cores: Cor[] = [[255, 102, 0], [236, 72, 153], [59, 130, 246], [34, 197, 94], [234, 179, 8], [168, 85, 247]];
+      const cores: Cor[] = [[238, 183, 158], [232, 178, 194], [178, 198, 220], [184, 210, 188], [240, 216, 164], [206, 190, 224]];
       for (let i = 0; i < 30; i++) {
         pdf.setFillColor(...cores[i % cores.length]);
         const cx = x + 4 + rnd(i * 3 + 1, cardW - 8), cy = y + 3 + rnd(i * 7 + 40, cardH - 28);
-        if (i % 2) pdf.circle(cx, cy, 1.1, 'F');
-        else pdf.rect(cx, cy, 3.2, 1.3, 'F');
+        if (i % 2) pdf.circle(cx, cy, 0.85, 'F');
+        else pdf.rect(cx, cy, 2.4, 1.0, 'F');
       }
     } else if (t.decoracao === 'corporativo') {
-      pdf.setFillColor(...t.destaque);
-      pdf.rect(x, y, cardW, 5, 'F');
-      pdf.setFillColor(255, 102, 0);
-      pdf.rect(x, y + 5, cardW, 1.2, 'F');
+      pdf.setDrawColor(...t.destaque);
+      pdf.setLineWidth(0.3);
+      pdf.rect(x + 3.2, y + 3.2, cardW - 6.4, cardH - 6.4, 'S');
+      pdf.setDrawColor(34, 48, 72);
+      pdf.setLineWidth(0.18);
+      pdf.line(x + 10, y + 7, x + cardW - 10, y + 7);
     } else {
       // Formatura: moldura dourada dupla e capelo estilizado no topo.
       pdf.setDrawColor(...t.destaque); pdf.setLineWidth(0.45);
-      pdf.rect(x + 3.5, y + 3.5, cardW - 7, cardH - 24, 'S');
-      pdf.setLineWidth(0.2);
-      pdf.rect(x + 5.2, y + 5.2, cardW - 10.4, cardH - 27.4, 'S');
+      pdf.rect(x + 3.2, y + 3.2, cardW - 6.4, cardH - 6.4, 'S');
+      pdf.setLineWidth(0.16);
+      pdf.rect(x + 4.8, y + 4.8, cardW - 9.6, cardH - 9.6, 'S');
       pdf.setFillColor(...t.destaque);
       const cx = x + cardW / 2;
       pdf.triangle(cx - 9, y + 12, cx + 9, y + 12, cx, y + 8.2, 'F');
@@ -463,7 +526,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     decorar(t, x, y);
     const topo = t.decoracao === 'formatura' ? 21 : 11;
     pdf.setTextColor(...t.destaque);
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont('times', 'bold');
     pdf.setFontSize(7.2);
     pdf.text('A L L   M O M E N T S', x + cardW / 2, y + topo, { align: 'center' });
     tituloCentral(x, y + topo + 9, t.texto, t.fonte);
@@ -475,30 +538,33 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
       pdf.text(data, x + cardW / 2, cursor, { align: 'center' });
       cursor += 5;
     }
-    if (foto) {
-      imagemCobrir(foto, x + 12, cursor, cardW - 24, 24);
-      cursor += 27;
-    }
+    pdf.setTextColor(...t.destaque);
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(10.5);
+    pdf.text(monograma(), x + cardW / 2, cursor + 3, { align: 'center' });
+    divisor(x + cardW / 2, cursor + 7, t.destaque);
+    cursor += 11;
     pdf.setTextColor(...t.texto);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(10);
+    pdf.setFont('times', 'italic');
+    pdf.setFontSize(10.5);
     const linhas = pdf.splitTextToSize(instrucao, cardW - 20);
     pdf.text(linhas, x + cardW / 2, cursor + 4, { align: 'center', lineHeightFactor: 1.12 });
     marcaDagua(x, y, t.escuro ? BRANCO : t.destaque);
     pdf.setTextColor(...t.suave);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.6);
-    pdf.text('Aponte a câmera para o QR Code', x + cardW / 2, y + 79, { align: 'center' });
-    placaQr(x + cardW / 2, y + 82, 34, t.destaque);
+    pdf.text('Aponte a câmera para o QR Code', x + cardW / 2, y + 70, { align: 'center' });
+    placaQr(x + cardW / 2, y + 74, 42, t.destaque);
     pdf.setTextColor(...t.suave);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.2);
-    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 121, { align: 'center' });
+    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 122.5, { align: 'center' });
+    rodapeIniciais(x, y, t.suave);
     faixaLogo(x, y);
   };
 
   const desenharCard = (x: number, y: number) => {
-    switch (opts.modelo || 'preto-laranja') {
+    switch (opts.modelo || 'claro-elegante') {
       case 'claro-elegante': return desenharClaroElegante(x, y);
       case 'foto-cheia': return desenharFotoCheia(x, y);
       case 'minimalista': return desenharMinimalista(x, y);
@@ -531,13 +597,84 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.line(origemX + cardW, origemY + cardH - 4, origemX + cardW, origemY + cardH + 4);
   };
 
-  pdf.setFillColor(...BRANCO);
-  pdf.rect(0, 0, paginaW, paginaH, 'F');
-  desenharCard(origemX, origemY);
-  desenharCard(origemX + cardW, origemY);
-  desenharCard(origemX, origemY + cardH);
-  desenharCard(origemX + cardW, origemY + cardH);
-  marcasCorte();
+  const TEMAS_DESAFIO: Record<TipoDesafioCard, { fundo: Cor; texto: Cor; destaque: Cor; suave: Cor; petalas: Cor[] }> = {
+    casamento: { fundo:[253,248,243], texto:[92,58,64], destaque:[178,110,118], suave:[150,116,122], petalas:[[246,205,214],[240,184,196],[250,225,220]] },
+    'quinze-anos': { fundo:[253,245,245], texto:[110,66,78], destaque:[190,132,140], suave:[164,116,126], petalas:[[248,205,218],[242,184,205],[252,228,232]] },
+    aniversario: { fundo:[253,250,242], texto:[84,70,52], destaque:[196,138,92], suave:[140,122,98], petalas:[[248,216,180],[240,196,205],[220,232,205]] },
+    formatura: { fundo:[252,249,241], texto:[34,44,68], destaque:[176,141,87], suave:[128,116,92], petalas:[[238,222,190],[226,210,170],[248,240,220]] },
+    corporativo: { fundo:[251,250,246], texto:[34,48,72], destaque:[122,108,78], suave:[104,112,126], petalas:[[214,222,232],[200,212,226],[232,236,240]] },
+  };
+  const coracao = (cx:number, cy:number, r:number, cor:Cor) => {
+    pdf.setFillColor(...cor);
+    pdf.circle(cx-r*0.45, cy-r*0.25, r*0.55, 'F');
+    pdf.circle(cx+r*0.45, cy-r*0.25, r*0.55, 'F');
+    pdf.triangle(cx-r*0.95, cy, cx+r*0.95, cy, cx, cy+r*1.15, 'F');
+  };
+  const floresCanto = (x:number, y:number, petalas:Cor[], espelhar=false) => {
+    const rnd=(i:number,max:number)=>(((i*53+29)%97)/97)*max;
+    for(let i=0;i<16;i++){
+      pdf.setFillColor(...petalas[i%3]);
+      const dx=2+rnd(i,20), dy=2+rnd(i+20,16);
+      opacidade(0.5); pdf.circle(espelhar? x+cardW-dx : x+dx, y+dy, 1.1+(i%3)*0.55, 'F'); opacidade(1);
+      if(i%3===0){ pdf.setFillColor(196,214,188); pdf.circle(espelhar? x+cardW-dx-3 : x+dx+3, y+dy+3, 1.6, 'F'); }
+    }
+  };
+  const desenharDesafio = (x:number, y:number) => {
+    const modelo = MODELOS_DESAFIO.find(m=>m.id===(opts.tipoDesafio||'casamento'))!;
+    const t = TEMAS_DESAFIO[modelo.id];
+    pdf.setFillColor(...t.fundo); pdf.rect(x,y,cardW,cardH,'F');
+    floresCanto(x,y,t.petalas); floresCanto(x,y,t.petalas,true);
+    pdf.setDrawColor(...t.destaque); pdf.setLineWidth(0.3);
+    pdf.rect(x+3.2,y+3.2,cardW-6.4,cardH-6.4,'S');
+    pdf.setLineWidth(0.15); pdf.rect(x+4.8,y+4.8,cardW-9.6,cardH-9.6,'S');
+    pdf.setTextColor(...t.destaque); pdf.setFont('times','bold'); pdf.setFontSize(7);
+    pdf.text('D E S A F I O   A L L   M O M E N T S', x+cardW/2, y+13, {align:'center'});
+    pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(17);
+    pdf.text(modelo.titulo, x+cardW/2, y+22, {align:'center'});
+    divisor(x+cardW/2, y+26, t.destaque);
+    pdf.setFont('times','italic'); pdf.setFontSize(8.6); pdf.setTextColor(...t.suave);
+    pdf.text(pdf.splitTextToSize(modelo.subtitulo, cardW-24), x+cardW/2, y+31, {align:'center', lineHeightFactor:1.15});
+    pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(10);
+    pdf.text(pdf.splitTextToSize(titulo, cardW-18).slice(0,1), x+cardW/2, y+41, {align:'center'});
+    let cy=y+49;
+    pdf.setFont('times','normal'); pdf.setFontSize(9.3);
+    for(const momento of momentosDoCard(modelo.id)){
+      coracao(x+14, cy-1.2, 1.7, t.destaque);
+      pdf.setTextColor(...t.texto);
+      const linhasMomento = pdf.splitTextToSize(momento, cardW-38);
+      pdf.text(linhasMomento, x+19, cy, {lineHeightFactor:1.05});
+      cy += linhasMomento.length > 1 ? 9.5 : 6.8;
+    }
+    marcaDagua(x,y,t.destaque);
+    pdf.setTextColor(...t.suave); pdf.setFont('helvetica','normal'); pdf.setFontSize(7.2);
+    pdf.text('Fotografou? Aponte a câmera e envie:', x+cardW/2, y+108.5, {align:'center'});
+    placaQr(x+cardW/2, y+110.5, 15, t.destaque);
+    pdf.setTextColor(...t.suave); pdf.setFont('times','normal'); pdf.setFontSize(7.5);
+    pdf.text((titulo.includes('&') ? monograma() + (data ? '  •  ' + data : '') : data), x+cardW/2, y+129.5, {align:'center'});
+    faixaLogo(x,y);
+  };
+
+  const pagina = (desenhar:(x:number,y:number)=>void, espelhar=false) => {
+    pdf.setFillColor(...BRANCO); pdf.rect(0,0,paginaW,paginaH,'F');
+    const xs = espelhar ? [origemX+cardW, origemX] : [origemX, origemX+cardW];
+    desenhar(xs[0], origemY); desenhar(xs[1], origemY);
+    desenhar(xs[0], origemY+cardH); desenhar(xs[1], origemY+cardH);
+    marcasCorte();
+  };
+  if (opts.somenteDesafios) {
+    pagina(desenharDesafio);
+  } else {
+    pagina(desenharCard);
+    if (opts.frenteVersoDesafios) {
+      pdf.addPage();
+      // Verso espelhado na horizontal: duplex virando na borda longa.
+      pagina(desenharDesafio, true);
+    }
+  }
 
   return pdf.output('blob');
+}
+
+export async function gerarCardsDesafioPdf(opts: CardsMesasOpts): Promise<Blob> {
+  return gerarCardsMesasPdf({ ...opts, somenteDesafios: !opts.frenteVersoDesafios });
 }
