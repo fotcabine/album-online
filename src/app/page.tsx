@@ -594,8 +594,9 @@ function VitrinePage() {
               target="_blank"
               rel="noopener noreferrer"
               className="text-zinc-300 hover:text-[#FF6600]"
+              aria-label="Abrir o Instagram da Fot Cabine (@fotcabine) em nova aba"
             >
-              @fotcabine
+              📸 Instagram: @fotcabine
             </a>
             <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-zinc-300 hover:text-[#FF6600]">
               WhatsApp (21) 99280-1818
