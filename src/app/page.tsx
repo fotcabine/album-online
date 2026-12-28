@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL('https://allmoments.fotcabine.com.br'),
     title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
     description:
-      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. ALL MOMENTS Digital R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Atendimento online para todo o Brasil.',
+      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. ALL MOMENTS Digital R$ 67; no combo com equipamento, o Digital completo por R$ 99, com até 40 cards impressos agregados. Atendimento online para todo o Brasil.',
     alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
   };
 }
@@ -104,7 +104,7 @@ const faq = [
   {
     pergunta: 'Como funciona o combo com equipamento?',
     resposta:
-      'Fechando qualquer equipamento do portfólio Fot Cabine (cabine de fotos, totens, plataforma 360 e mais), o ALL MOMENTS sai por R$ 99 já com até 40 cards 10x15 impressos e personalizados para o evento, espalhados nas mesas pela nossa equipe.',
+      'Fechando qualquer equipamento do portfólio Fot Cabine (cabine de fotos, totens, plataforma 360 e mais), você leva o ALL MOMENTS Digital completo por R$ 99 — link exclusivo, QR Code e galeria por 90 dias — com até 40 cards 10x15 impressos e personalizados agregados, espalhados nas mesas pela nossa equipe. Você não perde nada do Digital: só ganha os cards impressos.',
   },
   {
     pergunta: 'Vocês atendem em quais cidades?',
@@ -331,15 +331,14 @@ function VitrinePage() {
                 <span className="absolute -top-3 left-8 bg-[#FF6600] text-black text-xs font-black tracking-wide uppercase px-3 py-1 rounded-full">
                   Combo com equipamento
                 </span>
-                <h3 className="text-xl font-bold">ALL MOMENTS + papelaria impressa</h3>
+                <h3 className="text-xl font-bold">ALL MOMENTS Digital + papelaria impressa</h3>
                 <p className="mt-4 text-5xl font-black text-[#FF6600]">
                   R$ 99
                 </p>
                 <p className="text-sm text-zinc-500">no combo com equipamento Fot Cabine</p>
                 <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
-                  <li>✓ Tudo do ALL MOMENTS Digital</li>
-                  <li>✓ Até 40 cards 10x15 impressos e personalizados para o evento</li>
-                  <li>✓ Cards espalhados nas mesas pela nossa equipe</li>
+                  <li>✓ ALL MOMENTS Digital completo (link exclusivo, QR Code e galeria por 90 dias)</li>
+                  <li>✓ Até 40 cards 10x15 impressos e personalizados, espalhados nas mesas pela nossa equipe</li>
                   <li>✓ Válido fechando qualquer equipamento do nosso portfólio</li>
                 </ul>
                 <a
