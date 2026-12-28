@@ -1,5 +1,6 @@
 'use client';
 
+import { posicaoCapaDe } from '@/lib/fotoCapa';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
@@ -453,7 +454,7 @@ export default function SecretAdminPage() {
         dataEvento: evt.event_date,
         albumUrl: `https://albumonline.fotcabine.com.br/e/${evt.slug}?enviar=1`,
         fotoFundoUrl: evt.bg_image_url || null,
-        logoUrl: '/logo-fotcabine-transparente.png',
+        fotoPosicao: posicaoCapaDe(evt),
         marcaDagua: evt.is_demo === true,
         modelo: lerModeloCard(evt.slug),
         interativo: temRecursosInterativos(evt),
@@ -480,7 +481,7 @@ export default function SecretAdminPage() {
         titulo: evt.title, dataEvento: evt.event_date,
         albumUrl: `https://albumonline.fotcabine.com.br/e/${evt.slug}?enviar=1`,
         fotoFundoUrl: evt.bg_image_url || null,
-        logoUrl: '/logo-fotcabine-transparente.png',
+        fotoPosicao: posicaoCapaDe(evt),
         marcaDagua: evt.is_demo === true,
         modelo: lerModeloCard(evt.slug), tipoPasso: lerTipoPasso(evt.slug),
         interativo: temRecursosInterativos(evt),
@@ -834,6 +835,7 @@ export default function SecretAdminPage() {
                       titulo={evt.title}
                       dataEvento={evt.event_date}
                       fotoFundoUrl={evt.bg_image_url || null}
+                      fotoPosicao={posicaoCapaDe(evt)}
                       compacto
                     />
                     <button
