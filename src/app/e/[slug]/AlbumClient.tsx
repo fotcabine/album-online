@@ -47,6 +47,8 @@ export default function AlbumClient({ slug }: { slug: string }) {
   const pendingActionRef = useRef<((nome: string) => void) | null>(null);
   // Desafios Surpresa 🎯 (estado no Supabase via RPC atômica)
   const [desafio, setDesafio] = useState<string | null>(null);
+  // Volta do envio: destaca a última foto postada no topo do feed.
+  const [fotoNova, setFotoNova] = useState(false);
   const desafioTentadoRef = useRef(false);
 
   // Estados da Apresentação de Slides (Modo Telão)
@@ -77,6 +79,22 @@ export default function AlbumClient({ slug }: { slug: string }) {
             .order('created_at', { ascending: false });
 
           setPhotos((photosData || []).filter((ph: any) => !ph.hidden));
+          // QR Code (?enviar=1): na primeira vez abre direto a tela de
+          // enviar fotos; depois, o álbum abre no feed e o convidado
+          // usa o botão "Enviar novas fotos" (Felipe, 28/12/2026 16:34).
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('enviar') === '1') {
+            if (!localStorage.getItem(`allmoments_qr_envio_${eventData.id}`)) {
+              router.replace(`/e/${currentSlug}/upload?origem=qr`);
+              return;
+            }
+            window.history.replaceState(null, '', `/e/${currentSlug}`);
+          }
+          if (params.get('nova') === '1') {
+            setFotoNova(true);
+            window.history.replaceState(null, '', `/e/${currentSlug}`);
+            window.scrollTo({ top: 0 });
+          }
           const savedName = localStorage.getItem('allmoments_guest_name') || localStorage.getItem(`guest_name_${eventData.id}`) || '';
           setGuestName(savedName);
           setNameDraft(savedName);
@@ -98,7 +116,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
       } catch (err) {
         console.error('Erro na requisição inicial:', err);
       } finally {
-        setLoading(false);
+        if (!window.location.pathname.endsWith('/upload')) setLoading(false);
       }
     }
     loadData();
@@ -415,11 +433,11 @@ export default function AlbumClient({ slug }: { slug: string }) {
             </button>
 
             <a
-              href={`/e/${currentSlug}/upload`}
+              href={`/e/${currentSlug}/upload?origem=feed`}
               className="inline-flex items-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white px-6 py-3 rounded-full transition shadow-lg shadow-[#FF6600]/25 font-semibold text-xs md:text-sm tracking-wide"
             >
               <Camera size={16} />
-              Enviar fotos
+              {photos.length > 0 ? 'Enviar novas fotos' : 'Enviar fotos'}
             </a>
           </div>
         </section>
@@ -465,14 +483,14 @@ export default function AlbumClient({ slug }: { slug: string }) {
             </p>
           ) : (
             <div className="space-y-6">
-              {photos.map((p) => {
+              {photos.map((p, indice) => {
                 const autor = autorDe(p);
                 const comentarios = commentsOf(p.id);
                 const mostrarTodos = expandedComments[p.id];
                 const visiveis = mostrarTodos ? comentarios : comentarios.slice(-4);
                 const interativo = socialAvailable && temRecursosInterativos(event);
                 return (
-                  <article key={p.id} className="bg-zinc-900/95 border border-zinc-800 rounded-3xl overflow-hidden shadow-xl">
+                  <article key={p.id} className={`bg-zinc-900/95 border rounded-3xl overflow-hidden shadow-xl ${fotoNova && indice === 0 ? 'border-[#FF6600] ring-2 ring-[#FF6600]/60' : 'border-zinc-800'}`}>
                     <div className="flex items-center gap-3 px-4 py-3">
                       <span className="shrink-0 w-10 h-10 rounded-full bg-zinc-800 border border-[#FF6600]/50 text-[#FF6600] font-black flex items-center justify-center">
                         {inicial(autor)}
@@ -483,6 +501,11 @@ export default function AlbumClient({ slug }: { slug: string }) {
                           {isMessageCard(p) ? '💬 deixou um recado' : 'postou uma foto'}{horaDe(p.created_at) ? ` • ${horaDe(p.created_at)}` : ''}
                         </p>
                       </div>
+                      {fotoNova && indice === 0 && (
+                        <span className="ml-auto shrink-0 rounded-full bg-[#FF6600] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+                          ✨ Sua foto entrou
+                        </span>
+                      )}
                       {temRecursosInterativos(event) && p.challenge_done && (
                         <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
                           <SeloDesafio className="h-6 w-6 rotate-12" /> Desafio cumprido
@@ -571,7 +594,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
           )}
         </section>
 
-        <footer className="py-5 text-xs text-zinc-500 border-t border-zinc-900 bg-black/80 flex flex-col items-center justify-center gap-1.5">
+        <footer className="py-5 pb-24 text-xs text-zinc-500 border-t border-zinc-900 bg-black/80 flex flex-col items-center justify-center gap-1.5">
           <Image
             src="/logo-fundo-preto.png"
             alt="FotCabine"
@@ -582,6 +605,15 @@ export default function AlbumClient({ slug }: { slug: string }) {
           <span>FotCabine • Álbum Digital do Evento</span>
         </footer>
       </div>
+
+      {!isSlideshow && (
+        <a
+          href={`/e/${currentSlug}/upload?origem=feed`}
+          className="fixed bottom-4 left-1/2 z-40 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-[#FF6600] px-6 py-3.5 text-sm font-bold text-white shadow-2xl shadow-[#FF6600]/40 transition hover:bg-[#E65C00]"
+        >
+          <Camera size={18} /> {photos.length > 0 ? 'Enviar novas fotos' : 'Enviar fotos'}
+        </a>
+      )}
 
       {desafio && (
         <div className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4 backdrop-blur-md">
