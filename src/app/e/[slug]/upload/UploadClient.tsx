@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { UploadCloud, CheckCircle, Loader2, Image as ImageIcon, MessageSquareHeart, Send, ArrowRight } from 'lucide-react';
+import TesteEncerrado from '@/components/TesteEncerrado';
+import { ehEventoTeste, fotosRestantesTeste, limiteFotosTeste, testeExpirado } from '@/lib/teste';
 
 export default function UploadClient({ slug }: { slug: string }) {
   const currentSlug = slug;
@@ -26,6 +28,8 @@ export default function UploadClient({ slug }: { slug: string }) {
   const [uploadComplete, setUploadComplete] = useState(false);
   const [limitWarning, setLimitWarning] = useState<string | null>(null);
   const [desafio, setDesafio] = useState<string | null>(null);
+  // Teste grátis: fotos reais já no álbum, para respeitar o limite.
+  const [fotosNoTeste, setFotosNoTeste] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -35,13 +39,22 @@ export default function UploadClient({ slug }: { slug: string }) {
       try {
         const { data, error } = await supabase
           .from('events')
-          .select('id, title, event_date, bg_image_url')
+          .select('*')
           .eq('slug', currentSlug)
           .maybeSingle();
 
         if (error) console.error('Erro ao buscar evento:', error);
         if (data) {
           setEvent(data);
+          if (ehEventoTeste(data)) {
+            const { data: existentes } = await supabase
+              .from('photos')
+              .select('image_url')
+              .eq('event_id', data.id);
+            setFotosNoTeste(
+              (existentes || []).filter((p: any) => !String(p.image_url || '').includes('/mensagem-')).length,
+            );
+          }
           const d = new URLSearchParams(window.location.search).get('desafio') || sessionStorage.getItem(`desafio_pendente_${data.id}`);
           if (d) { setDesafio(d); setShowWelcomeMessage(false); }
           
@@ -205,11 +218,19 @@ export default function UploadClient({ slug }: { slug: string }) {
         .from('photos')
         .getPublicUrl(fileName);
 
-      await supabase.from('photos').insert({
+      const { error: insertError } = await supabase.from('photos').insert({
         event_id: event.id,
         image_url: publicUrlData.publicUrl,
         guest_name: authorName.trim(),
       });
+      if (insertError) {
+        await supabase.storage.from('photos').remove([fileName]).catch(() => {});
+        throw new Error(
+          /TESTE_ENCERRADO/.test(insertError.message || '')
+            ? 'O teste grátis encerrou (24 horas). Chame a Fot Cabine para contratar o ALL MOMENTS para o seu evento!'
+            : insertError.message,
+        );
+      }
 
       localStorage.setItem(`msg_sent_${event.id}`, 'true');
       localStorage.setItem(`guest_name_${event.id}`, authorName.trim());
@@ -235,9 +256,23 @@ export default function UploadClient({ slug }: { slug: string }) {
     setLimitWarning(null);
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      if (files.length > 3) {
-        setLimitWarning('Limite máximo de 3 fotos por envio.');
-        setSelectedFiles(files.slice(0, 3));
+      // No teste grátis, o teto é o limite do demo (15 fotos no total).
+      const restantes = ehEventoTeste(event)
+        ? fotosRestantesTeste(event, fotosNoTeste)
+        : 3;
+      const maximo = Math.min(3, restantes);
+      if (maximo <= 0) {
+        setLimitWarning(
+          `Limite do teste atingido: ${limiteFotosTeste(event)} fotos. No evento de verdade, fotos ilimitadas — chame a Fot Cabine!`,
+        );
+        setSelectedFiles([]);
+      } else if (files.length > maximo) {
+        setLimitWarning(
+          ehEventoTeste(event) && restantes < 3
+            ? `No teste restam ${restantes} foto(s) de ${limiteFotosTeste(event)}.`
+            : 'Limite máximo de 3 fotos por envio.',
+        );
+        setSelectedFiles(files.slice(0, maximo));
       } else {
         setSelectedFiles(files);
       }
@@ -255,8 +290,19 @@ export default function UploadClient({ slug }: { slug: string }) {
     setUploading(true);
     setUploadProgress(0);
 
-    const filesToUpload = selectedFiles.slice(0, 3);
+    const restantes = ehEventoTeste(event)
+      ? fotosRestantesTeste(event, fotosNoTeste)
+      : 3;
+    const filesToUpload = selectedFiles.slice(0, Math.min(3, restantes));
+    if (filesToUpload.length === 0) {
+      setUploading(false);
+      setLimitWarning(
+        `Limite do teste atingido: ${limiteFotosTeste(event)} fotos. No evento de verdade, fotos ilimitadas — chame a Fot Cabine!`,
+      );
+      return;
+    }
     let completed = 0;
+    let bloqueado: string | null = null;
 
     for (const file of filesToUpload) {
       try {
@@ -273,11 +319,22 @@ export default function UploadClient({ slug }: { slug: string }) {
           .from('photos')
           .getPublicUrl(fileName);
 
-        const { data: inserted } = await supabase.from('photos').insert({
+        const { data: inserted, error: insertError } = await supabase.from('photos').insert({
           event_id: event.id,
           image_url: publicUrlData.publicUrl,
           guest_name: guestName.trim(),
         }).select('id').maybeSingle();
+        if (insertError) {
+          // Trava do banco (limite/expiração do teste): remove o arquivo
+          // órfão do storage e avisa com mensagem clara.
+          await supabase.storage.from('photos').remove([fileName]).catch(() => {});
+          bloqueado = /TESTE_LIMITE_FOTOS/.test(insertError.message || '')
+            ? `Limite do teste atingido: ${limiteFotosTeste(event)} fotos. No evento de verdade, fotos ilimitadas — chame a Fot Cabine!`
+            : /TESTE_ENCERRADO/.test(insertError.message || '')
+              ? 'O teste grátis encerrou (24 horas). Chame a Fot Cabine para contratar o ALL MOMENTS para o seu evento!'
+              : 'Não foi possível enviar esta foto. Tente de novo.';
+          break;
+        }
         if (desafio && inserted?.id) {
           // Marca a foto como desafio cumprido e limpa o pendente, de forma
           // atômica no banco. Só a primeira foto enviada leva o selo.
@@ -296,6 +353,7 @@ export default function UploadClient({ slug }: { slug: string }) {
         }
 
         completed++;
+        if (ehEventoTeste(event)) setFotosNoTeste((n) => n + 1);
         setUploadProgress(Math.round((completed / filesToUpload.length) * 100));
       } catch (err) {
         console.error('Erro ao enviar foto:', err);
@@ -303,7 +361,9 @@ export default function UploadClient({ slug }: { slug: string }) {
     }
 
     setUploading(false);
-    setUploadComplete(true);
+    if (bloqueado) setLimitWarning(bloqueado);
+    if (completed > 0) setUploadComplete(true);
+    else if (!bloqueado) setLimitWarning('Não foi possível enviar as fotos. Tente de novo.');
   };
 
   if (loading) {
@@ -329,6 +389,8 @@ export default function UploadClient({ slug }: { slug: string }) {
       </div>
     );
   }
+
+  if (testeExpirado(event)) return <TesteEncerrado />;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white relative flex flex-col justify-between selection:bg-[#FF6600]">
@@ -455,6 +517,11 @@ export default function UploadClient({ slug }: { slug: string }) {
           <div className="text-center mb-6">
             <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>
             <p className="text-xs text-zinc-400 mt-1">Envie até 3 fotos tiradas na festa para o álbum</p>
+            {ehEventoTeste(event) && (
+              <p className="mt-3 inline-block bg-[#FF6600]/15 border border-[#FF6600]/50 text-[#FF6600] text-xs font-bold px-4 py-2 rounded-full">
+                🧪 Teste grátis • {fotosNoTeste}/{limiteFotosTeste(event)} fotos
+              </p>
+            )}
             {desafio && (
               <div className="mt-4 bg-[#FF6600]/15 border border-[#FF6600] rounded-2xl px-4 py-3 text-left">
                 <p className="text-xs font-black uppercase tracking-widest text-[#FF6600]">🎯 Seu Desafio Surpresa</p>
