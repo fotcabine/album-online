@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
-import { MODELOS_CARDS, MODELOS_PASSO_A_PASSO, passosDoCard, type ModeloCard, type TipoPassoCard } from '@/lib/cardsMesas';
+import { MODELOS_CARDS, MODELOS_PASSO_A_PASSO, normalizarTipoPasso, passosDoCard, type ModeloCard, type TipoPassoCard } from '@/lib/cardsMesas';
 
 interface Props {
   /** Identifica o evento para guardar a escolha neste aparelho. */
@@ -225,19 +225,20 @@ export default function SeletorModeloCards({
 }
 
 export function lerTipoPasso(chaveEvento: string): TipoPassoCard {
-  if (typeof window === 'undefined') return 'casamento';
-  // Chave nova; a antiga (tipo de desafio) vale como tema visual salvo.
+  if (typeof window === 'undefined') return 'floral-rose';
+  // Chaves antigas (tipo de evento/desafio) viram o modelo delicado próximo.
   const salvo = window.localStorage.getItem(`allmoments-passo-tipo-${chaveEvento}`)
     || window.localStorage.getItem(`allmoments-desafio-tipo-${chaveEvento}`);
-  return MODELOS_PASSO_A_PASSO.some((m) => m.id === salvo) ? (salvo as TipoPassoCard) : 'casamento';
+  return normalizarTipoPasso(salvo);
 }
 
-const CORES_PASSO: Record<TipoPassoCard, { fundo: string; texto: string; destaque: string }> = {
-  casamento: { fundo: '#FDF8F3', texto: '#5C3A40', destaque: '#B26E76' },
-  'quinze-anos': { fundo: '#FDF5F5', texto: '#6E424E', destaque: '#BE848C' },
-  aniversario: { fundo: '#FDFAF2', texto: '#544634', destaque: '#C48A5C' },
-  formatura: { fundo: '#FCF9F1', texto: '#222C44', destaque: '#B08D57' },
-  corporativo: { fundo: '#FBFAF6', texto: '#223048', destaque: '#7A6C4E' },
+const CORES_PASSO: Record<TipoPassoCard, { fundo: string; texto: string; destaque: string; decoracao: string }> = {
+  'floral-rose': { fundo: '#FDF8F3', texto: '#5C3A40', destaque: '#B26E76', decoracao: '✿ ✿ ✿' },
+  'floral-amarelo': { fundo: '#FDFAF0', texto: '#604A2A', destaque: '#BE9448', decoracao: '✿ ✿ ✿' },
+  'folhagem-camera': { fundo: '#FCFBF6', texto: '#343E32', destaque: '#6A8A60', decoracao: '🌿 📷 🌿' },
+  'escuro-elegante': { fundo: '#242224', texto: '#F6F0E8', destaque: '#C4A46E', decoracao: '— ✦ —' },
+  'azul-simples': { fundo: '#2F4A73', texto: '#FFFFFF', destaque: '#A8C4E8', decoracao: '— ✦ —' },
+  'claro-minimalista': { fundo: '#FDFBF6', texto: '#342E26', destaque: '#B08D57', decoracao: '─ ─ ─' },
 };
 
 // Card passo a passo (Felipe, 28/12/2026 às 16:34): sem desafios no
@@ -248,7 +249,7 @@ export function SeletorPassoCards({ chaveEvento, titulo, qrUrl, valor, onChange,
   valor?: TipoPassoCard; onChange?: (t: TipoPassoCard) => void; compacto?: boolean;
   interativo?: boolean;
 }) {
-  const [interno, setInterno] = useState<TipoPassoCard>('casamento');
+  const [interno, setInterno] = useState<TipoPassoCard>('floral-rose');
   const tipo = valor ?? interno;
   useEffect(() => { if (valor === undefined) setInterno(lerTipoPasso(chaveEvento)); }, [chaveEvento, valor]);
   const escolher = (t: TipoPassoCard) => {
@@ -259,14 +260,14 @@ export function SeletorPassoCards({ chaveEvento, titulo, qrUrl, valor, onChange,
   return (
     <div>
       <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Card passo a passo das mesas</p>
-      <div className="mt-2 grid grid-cols-5 gap-2">
+      <div className="mt-2 grid grid-cols-3 gap-2">
         {MODELOS_PASSO_A_PASSO.map((m) => {
           const ativo = tipo === m.id; const c = CORES_PASSO[m.id];
           return (
             <button key={m.id} type="button" onClick={() => escolher(m.id)} aria-pressed={ativo}
               className={`overflow-hidden rounded-xl border-2 text-left transition cursor-pointer ${ativo ? 'border-[#FF6600]' : 'border-zinc-700 hover:border-zinc-500'}`}>
               <div className="flex aspect-[100/148.5] flex-col items-center px-1.5 pt-2 text-center" style={{ background: c.fundo }}>
-                <p className="text-[6px]" style={{ color: c.destaque }}>✿ ✿ ✿</p>
+                <p className="text-[6px]" style={{ color: c.destaque }}>{c.decoracao}</p>
                 <p className="font-serif text-[8px] font-bold leading-tight" style={{ color: c.texto }}>{m.titulo}</p>
                 <p className="mt-0.5 line-clamp-1 text-[6px] font-bold" style={{ color: c.texto }}>{titulo}</p>
                 <ol className="mt-1 space-y-1 text-left">
@@ -277,8 +278,8 @@ export function SeletorPassoCards({ chaveEvento, titulo, qrUrl, valor, onChange,
                     </li>
                   ))}
                 </ol>
-                {qrUrl ? <img src={qrUrl} alt="" className="mt-1.5 h-7 w-7 bg-white p-0.5" /> :
-                  <div className="mt-1.5 flex h-7 w-7 items-center justify-center bg-white text-[7px] font-bold text-black">QR</div>}
+                {qrUrl ? <img src={qrUrl} alt="" className="mt-1.5 h-9 w-9 bg-white p-0.5" /> :
+                  <div className="mt-1.5 flex h-9 w-9 items-center justify-center bg-white text-[7px] font-bold text-black">QR</div>}
                 <span className="mt-auto flex rounded-[3px] bg-black px-1.5 py-0.5">
                   <img src="/logo-fotcabine-transparente.png" alt="" className="h-2.5 object-contain" />
                 </span>

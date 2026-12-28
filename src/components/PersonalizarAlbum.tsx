@@ -19,6 +19,7 @@ import { gerarCardsPassoAPassoPdf, gerarCardsMesasPdf, type ModeloCard, type Tip
 import { temRecursosInterativos } from '@/lib/planos';
 import SeletorModeloCards, { SeletorPassoCards, lerModeloCard, lerTipoPasso } from './SeletorModeloCards';
 import { ehEventoTeste } from '@/lib/teste';
+import { LIMITE_MENSAGEM_ANFITRIA, MENSAGEM_ANFITRIA_PADRAO } from '@/lib/mensagemAnfitria';
 
 interface Props {
   event: any;
@@ -30,13 +31,14 @@ interface Props {
 export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Props) {
   const [titulo, setTitulo] = useState(event?.title || '');
   const [dataEvento, setDataEvento] = useState(String(event?.event_date || '').slice(0, 10));
+  const [mensagemAnfitria, setMensagemAnfitria] = useState(event?.host_message || '');
   const [foto, setFoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(event?.bg_image_url || null);
   const [qr, setQr] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [gerandoCards, setGerandoCards] = useState(false);
   const [modeloCard, setModeloCard] = useState<ModeloCard>('claro-elegante');
-  const [tipoPasso, setTipoPasso] = useState<TipoPassoCard>('casamento');
+  const [tipoPasso, setTipoPasso] = useState<TipoPassoCard>('floral-rose');
   const [frenteVerso, setFrenteVerso] = useState(false);
   const [gerandoPasso, setGerandoPasso] = useState(false);
   const [copiado, setCopiado] = useState(false);
@@ -51,8 +53,9 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
   useEffect(() => {
     setTitulo(event?.title || '');
     setDataEvento(String(event?.event_date || '').slice(0, 10));
+    setMensagemAnfitria(event?.host_message || '');
     setPreview(event?.bg_image_url || null);
-  }, [event?.id, event?.title, event?.event_date, event?.bg_image_url]);
+  }, [event?.id, event?.title, event?.event_date, event?.bg_image_url, event?.host_message]);
 
   useEffect(() => { setModeloCard(lerModeloCard(slug)); setTipoPasso(lerTipoPasso(slug)); }, [slug]);
 
@@ -90,6 +93,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
       form.set('token', token);
       form.set('titulo', titulo);
       form.set('dataEvento', dataEvento);
+      form.set('mensagemAnfitria', mensagemAnfitria.trim());
       if (foto) form.set('fotoFundo', foto);
 
       const resposta = await fetch('/api/evento/personalizar', {
@@ -101,7 +105,9 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
 
       onUpdated({ ...event, ...dados.evento });
       setFoto(null);
-      setMensagem('Álbum personalizado! A foto de fundo também será a capa do PDF.');
+      setMensagem(dados.mensagemSalva === false
+        ? 'Álbum personalizado! A mensagem para os convidados entra assim que a atualização do banco for aplicada.'
+        : 'Álbum personalizado! A foto de fundo também será a capa do PDF.');
     } catch (err: any) {
       setErro(err?.message || 'Não foi possível salvar a personalização.');
     } finally {
@@ -210,6 +216,24 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
               required
               className="w-full rounded-xl border border-zinc-700 bg-black px-4 py-3 text-sm text-white outline-none transition focus:border-[#FF6600] [color-scheme:dark]"
             />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-zinc-400">
+              Mensagem para os convidados
+            </label>
+            <textarea
+              value={mensagemAnfitria}
+              onChange={(e) => setMensagemAnfitria(e.target.value)}
+              maxLength={LIMITE_MENSAGEM_ANFITRIA}
+              rows={4}
+              placeholder={MENSAGEM_ANFITRIA_PADRAO}
+              className="w-full resize-none rounded-xl border border-zinc-700 bg-black px-4 py-3 text-sm leading-relaxed text-white outline-none transition focus:border-[#FF6600]"
+            />
+            <p className="mt-1.5 flex justify-between text-xs text-zinc-500">
+              <span>Aparece na página do evento, acima das abas Enviar Fotos e Ver Galeria. Vazia, usamos um texto carinhoso padrão.</span>
+              <span className="shrink-0 pl-3">{mensagemAnfitria.length}/{LIMITE_MENSAGEM_ANFITRIA}</span>
+            </p>
           </div>
 
           <div>
