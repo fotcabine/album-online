@@ -53,6 +53,9 @@ export async function POST(request: Request) {
   const token = String(form.get('token') || '');
   const titulo = String(form.get('titulo') || '').trim().replace(/\s+/g, ' ');
   const dataEvento = String(form.get('dataEvento') || '').trim();
+  // Mensagem da contratante para os convidados (Felipe, 28/12/2026
+  // às 16:49). Vazia = página usa o texto padrão carinhoso do app.
+  const mensagemAnfitria = String(form.get('mensagemAnfitria') || '').trim().slice(0, 500);
   const foto = form.get('fotoFundo');
 
   if (!/^[a-z0-9-]{3,80}$/.test(slug) || !token) {
@@ -133,16 +136,32 @@ export async function POST(request: Request) {
     bgImageUrl = admin.storage.from('photos').getPublicUrl(caminhoNovo).data.publicUrl;
   }
 
-  const { data: atualizado, error: erroUpdate } = await admin
+  const base = {
+    title: titulo,
+    event_date: dataEvento,
+    bg_image_url: bgImageUrl,
+  };
+  // host_message entra com a migration 20261228_all_moments_mensagem_anfitria.
+  // Sem ela aplicada, a personalização segue salvando o resto e avisa
+  // que a mensagem ainda não foi gravada (nada quebra).
+  let { data: atualizado, error: erroUpdate }: { data: any; error: any } = await admin
     .from('events')
-    .update({
-      title: titulo,
-      event_date: dataEvento,
-      bg_image_url: bgImageUrl,
-    })
+    .update({ ...base, host_message: mensagemAnfitria || null })
     .eq('id', evento.id)
-    .select('id, slug, title, event_date, bg_image_url, plan, is_demo, demo_expires_at')
+    .select('id, slug, title, event_date, bg_image_url, host_message, plan, is_demo, demo_expires_at')
     .single();
+  let mensagemSalva = !erroUpdate;
+  if (erroUpdate) {
+    const retry = await admin
+      .from('events')
+      .update(base)
+      .eq('id', evento.id)
+      .select('id, slug, title, event_date, bg_image_url, plan, is_demo, demo_expires_at')
+      .single();
+    atualizado = retry.data;
+    erroUpdate = retry.error;
+    mensagemSalva = false;
+  }
 
   if (erroUpdate || !atualizado) {
     if (caminhoNovo) {
@@ -154,5 +173,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ evento: atualizado });
+  return NextResponse.json({ evento: atualizado, mensagemSalva });
 }
