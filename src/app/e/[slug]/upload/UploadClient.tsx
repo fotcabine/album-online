@@ -7,7 +7,14 @@ import { UploadCloud, CheckCircle, Loader2, Image as ImageIcon, MessageSquareHea
 import TesteEncerrado from '@/components/TesteEncerrado';
 import { ehEventoTeste, fotosRestantesTeste, limiteFotosTeste, testeExpirado } from '@/lib/teste';
 
-export default function UploadClient({ slug }: { slug: string }) {
+// embutido: dentro da aba "Enviar Fotos" da página do evento
+// (Felipe, 28/12/2026 às 16:49) — sem cabeçalho/rodapé próprios e, ao
+// concluir, avisa a página para abrir a galeria atualizada.
+export default function UploadClient({ slug, embutido = false, aoConcluir }: {
+  slug: string;
+  embutido?: boolean;
+  aoConcluir?: () => void;
+}) {
   const currentSlug = slug;
 
   const [event, setEvent] = useState<any>(null);
@@ -39,10 +46,11 @@ export default function UploadClient({ slug }: { slug: string }) {
   useEffect(() => {
     if (!uploadComplete) return;
     voltarTimerRef.current = setTimeout(() => {
-      window.location.href = `/e/${currentSlug}?nova=1`;
+      if (aoConcluir) aoConcluir();
+      else window.location.href = `/e/${currentSlug}?nova=1`;
     }, 1800);
     return () => { if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current); };
-  }, [uploadComplete, currentSlug]);
+  }, [uploadComplete, currentSlug, aoConcluir]);
 
   useEffect(() => {
     async function loadEvent() {
@@ -70,7 +78,7 @@ export default function UploadClient({ slug }: { slug: string }) {
           const d = params.get('desafio') || sessionStorage.getItem(`desafio_pendente_${data.id}`);
           if (d) { setDesafio(d); setShowWelcomeMessage(false); }
           // QR Code: direto para enviar fotos, sem tela de recado antes.
-          const veioDoQr = params.get('origem') === 'qr' || params.get('enviar') === '1';
+          const veioDoQr = embutido || params.get('origem') === 'qr' || params.get('enviar') === '1';
           
           const hasLeftMessage = localStorage.getItem(`msg_sent_${data.id}`);
           const savedGuestName = localStorage.getItem('allmoments_guest_name') || localStorage.getItem(`guest_name_${data.id}`);
@@ -382,7 +390,7 @@ export default function UploadClient({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
+      <div className={`${embutido ? 'py-16' : 'min-h-screen'} bg-zinc-950 text-white flex items-center justify-center`}>
         <Loader2 className="animate-spin text-[#FF6600]" size={36} />
       </div>
     );
@@ -390,7 +398,7 @@ export default function UploadClient({ slug }: { slug: string }) {
 
   if (!event) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center p-6 text-center">
+      <div className={`${embutido ? 'py-16' : 'min-h-screen'} bg-zinc-950 text-white flex flex-col items-center justify-center p-6 text-center`}>
         <Image
           src="/logo-fundo-preto.png"
           alt="FotCabine"
@@ -407,17 +415,18 @@ export default function UploadClient({ slug }: { slug: string }) {
   if (testeExpirado(event)) return <TesteEncerrado />;
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white relative flex flex-col justify-between selection:bg-[#FF6600]">
-      {event.bg_image_url && (
+    <div className={`${embutido ? '' : 'min-h-screen'} bg-zinc-950 text-white relative flex flex-col justify-between selection:bg-[#FF6600]`}>
+      {!embutido && event.bg_image_url && (
         <div
           className="fixed inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-20 filter saturate-50 contrast-125 z-0"
           style={{ backgroundImage: `url('${event.bg_image_url}')` }}
         />
       )}
-      <div className="fixed inset-0 bg-gradient-to-b from-black/85 via-black/60 to-black/90 pointer-events-none z-0" />
+      {!embutido && <div className="fixed inset-0 bg-gradient-to-b from-black/85 via-black/60 to-black/90 pointer-events-none z-0" />}
 
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 
+      {!embutido && (
       <header className="relative z-10 bg-black/90 border-b-4 border-[#FF6600] px-6 py-4 shadow-md backdrop-blur-md">
         <div className="max-w-xl mx-auto flex items-center justify-between">
           <Image
@@ -433,9 +442,10 @@ export default function UploadClient({ slug }: { slug: string }) {
           </span>
         </div>
       </header>
+      )}
 
       {showWelcomeMessage ? (
-        <main className="relative z-10 max-w-lg mx-auto w-full p-6 flex-1 flex flex-col justify-center">
+        <main className={`relative z-10 max-w-lg mx-auto w-full ${embutido ? 'px-3 py-5' : 'p-6'} flex-1 flex flex-col justify-center`}>
           <div className="text-center mb-6">
             <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>
             <p className="text-xs text-zinc-300 mt-1">
@@ -485,12 +495,13 @@ export default function UploadClient({ slug }: { slug: string }) {
                 <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs py-3 rounded-xl text-center font-medium flex items-center justify-center gap-1.5">
                   <CheckCircle size={16} /> Mensagem gravada no álbum com sucesso!
                 </div>
-                <a
-                  href={`/e/${currentSlug}`}
+                <button
+                  type="button"
+                  onClick={() => { if (aoConcluir) aoConcluir(); else window.location.href = `/e/${currentSlug}`; }}
                   className="flex w-full items-center justify-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white py-3 rounded-xl transition text-sm font-bold cursor-pointer"
                 >
                   Ver o álbum <ArrowRight size={16} />
-                </a>
+                </button>
               </div>
             ) : (
               <div className="space-y-2 pt-2">
@@ -524,12 +535,14 @@ export default function UploadClient({ slug }: { slug: string }) {
           </form>
         </main>
       ) : (
-        <main className="relative z-10 max-w-lg mx-auto w-full p-6 flex-1 flex flex-col justify-center">
-          <a href={`/e/${currentSlug}`} className="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-[#FF6600] transition">
-            ← Voltar ao álbum
-          </a>
+        <main className={`relative z-10 max-w-lg mx-auto w-full ${embutido ? 'px-3 py-5' : 'p-6'} flex-1 flex flex-col justify-center`}>
+          {!embutido && (
+            <a href={`/e/${currentSlug}`} className="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-[#FF6600] transition">
+              ← Voltar ao álbum
+            </a>
+          )}
           <div className="text-center mb-6">
-            <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>
+            {!embutido && <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>}
             <p className="text-xs text-zinc-400 mt-1">Envie até 3 fotos tiradas na festa para o álbum</p>
             {ehEventoTeste(event) && (
               <p className="mt-3 inline-block bg-[#FF6600]/15 border border-[#FF6600]/50 text-[#FF6600] text-xs font-bold px-4 py-2 rounded-full">
@@ -554,12 +567,13 @@ export default function UploadClient({ slug }: { slug: string }) {
                   Suas fotos já estão no álbum. Voltando ao álbum atualizado, com sua foto no topo...
                 </p>
               </div>
-              <a
-                href={`/e/${currentSlug}?nova=1`}
+              <button
+                type="button"
+                onClick={() => { if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current); if (aoConcluir) aoConcluir(); else window.location.href = `/e/${currentSlug}?nova=1`; }}
                 className="flex w-full items-center justify-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white py-3.5 rounded-xl transition text-sm font-bold shadow-lg shadow-[#FF6600]/25 cursor-pointer"
               >
                 Ver o álbum atualizado <ArrowRight size={16} />
-              </a>
+              </button>
               <button
                 onClick={() => {
                   if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current);
@@ -667,9 +681,11 @@ export default function UploadClient({ slug }: { slug: string }) {
         </main>
       )}
 
-      <footer className="relative z-10 text-center py-5 text-xs text-zinc-600 border-t border-zinc-900 bg-black/60">
-        FotCabine • Plataforma de Eventos
-      </footer>
+      {!embutido && (
+        <footer className="relative z-10 text-center py-5 text-xs text-zinc-600 border-t border-zinc-900 bg-black/60">
+          FotCabine • Plataforma de Eventos
+        </footer>
+      )}
     </div>
   );
 }
