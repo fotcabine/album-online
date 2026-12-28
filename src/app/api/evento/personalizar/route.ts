@@ -56,6 +56,16 @@ export async function POST(request: Request) {
   // Mensagem da contratante para os convidados (Felipe, 28/12/2026
   // às 16:49). Vazia = página usa o texto padrão carinhoso do app.
   const mensagemAnfitria = String(form.get('mensagemAnfitria') || '').trim().slice(0, 500);
+  // Ponto focal da capa (Felipe, 28/12/2026 às 18:53): 0–100 nos
+  // dois eixos; fora disso ou ausente, padrão centro-superior 50/30.
+  const clampPos = (v: FormDataEntryValue | null, padrao: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && v !== null && v !== ''
+      ? Math.min(100, Math.max(0, Math.round(n * 10) / 10))
+      : padrao;
+  };
+  const bgPositionX = clampPos(form.get('bgPositionX'), 50);
+  const bgPositionY = clampPos(form.get('bgPositionY'), 30);
   const foto = form.get('fotoFundo');
 
   if (!/^[a-z0-9-]{3,80}$/.test(slug) || !token) {
@@ -141,26 +151,34 @@ export async function POST(request: Request) {
     event_date: dataEvento,
     bg_image_url: bgImageUrl,
   };
-  // host_message entra com a migration 20261228_all_moments_mensagem_anfitria.
-  // Sem ela aplicada, a personalização segue salvando o resto e avisa
-  // que a mensagem ainda não foi gravada (nada quebra).
-  let { data: atualizado, error: erroUpdate }: { data: any; error: any } = await admin
-    .from('events')
-    .update({ ...base, host_message: mensagemAnfitria || null })
-    .eq('id', evento.id)
-    .select('id, slug, title, event_date, bg_image_url, host_message, plan, is_demo, demo_expires_at')
-    .single();
-  let mensagemSalva = !erroUpdate;
-  if (erroUpdate) {
-    const retry = await admin
-      .from('events')
-      .update(base)
-      .eq('id', evento.id)
-      .select('id, slug, title, event_date, bg_image_url, plan, is_demo, demo_expires_at')
-      .single();
-    atualizado = retry.data;
-    erroUpdate = retry.error;
-    mensagemSalva = false;
+  // host_message e bg_position_x/y entram com migrations próprias
+  // (mensagem_anfitria e posicao_capa). Sem elas aplicadas, a
+  // personalização segue salvando o resto e avisa o que ainda não
+  // foi gravado (nada quebra). Tenta do mais completo ao básico.
+  const extras = {
+    host_message: mensagemAnfitria || null,
+    bg_position_x: bgPositionX,
+    bg_position_y: bgPositionY,
+  };
+  const tentativas: { dados: any; select: string; mensagem: boolean; posicao: boolean }[] = [
+    { dados: { ...base, ...extras }, select: 'id, slug, title, event_date, bg_image_url, host_message, bg_position_x, bg_position_y, plan, is_demo, demo_expires_at', mensagem: true, posicao: true },
+    { dados: { ...base, host_message: extras.host_message }, select: 'id, slug, title, event_date, bg_image_url, host_message, plan, is_demo, demo_expires_at', mensagem: true, posicao: false },
+    { dados: { ...base, bg_position_x: bgPositionX, bg_position_y: bgPositionY }, select: 'id, slug, title, event_date, bg_image_url, bg_position_x, bg_position_y, plan, is_demo, demo_expires_at', mensagem: false, posicao: true },
+    { dados: base, select: 'id, slug, title, event_date, bg_image_url, plan, is_demo, demo_expires_at', mensagem: false, posicao: false },
+  ];
+  let atualizado: any = null;
+  let erroUpdate: any = null;
+  let mensagemSalva = false;
+  let posicaoSalva = false;
+  for (const t of tentativas) {
+    const r = await admin.from('events').update(t.dados).eq('id', evento.id).select(t.select).single();
+    atualizado = r.data;
+    erroUpdate = r.error;
+    if (!erroUpdate && atualizado) {
+      mensagemSalva = t.mensagem;
+      posicaoSalva = t.posicao;
+      break;
+    }
   }
 
   if (erroUpdate || !atualizado) {
@@ -173,5 +191,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ evento: atualizado, mensagemSalva });
+  return NextResponse.json({ evento: atualizado, mensagemSalva, posicaoSalva });
 }
