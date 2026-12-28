@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { candidatosDesafio } from '@/lib/desafios';
+import { temRecursosInterativos } from '@/lib/planos';
 import SeloDesafio from '@/components/SeloDesafio';
 import {
   Heart,
@@ -73,12 +74,17 @@ export default function AlbumClient({ slug }: { slug: string }) {
           let key = localStorage.getItem('allmoments_guest_key') || '';
           if (!key) { key = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('allmoments_guest_key', key); }
           setGuestKey(key);
-          const [likesRes, commentsRes] = await Promise.all([
-            supabase.from('photo_likes').select('*').eq('event_id', eventData.id),
-            supabase.from('photo_comments').select('*').eq('event_id', eventData.id).eq('hidden', false).order('created_at', { ascending: true }),
-          ]);
-          if (likesRes.error || commentsRes.error) { setSocialAvailable(false); }
-          else { setLikes(likesRes.data || []); setComments(commentsRes.data || []); }
+          if (!temRecursosInterativos(eventData)) {
+            // Plano Digital: sem comentários/curtidas (nem busca).
+            setSocialAvailable(false);
+          } else {
+            const [likesRes, commentsRes] = await Promise.all([
+              supabase.from('photo_likes').select('*').eq('event_id', eventData.id),
+              supabase.from('photo_comments').select('*').eq('event_id', eventData.id).eq('hidden', false).order('created_at', { ascending: true }),
+            ]);
+            if (likesRes.error || commentsRes.error) { setSocialAvailable(false); }
+            else { setLikes(likesRes.data || []); setComments(commentsRes.data || []); }
+          }
         }
       } catch (err) {
         console.error('Erro na requisição inicial:', err);
@@ -139,7 +145,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
   // complementar aplicada, a RPC nova não existe e nada acontece (sem erro
   // para o convidado).
   useEffect(() => {
-    if (!event?.id || loading || desafio) return;
+    if (!event?.id || loading || desafio || !temRecursosInterativos(event)) return;
     let cancelado = false;
     const tentar = async () => {
       if (desafioTentadoRef.current) return;
@@ -227,7 +233,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
   const myLike = (photoId: string) => likes.find((l) => l.photo_id === photoId && l.guest_key === guestKey);
 
   const toggleLike = async (photo: any) => {
-    if (!socialAvailable || !event) return;
+    if (!socialAvailable || !event || !temRecursosInterativos(event)) return;
     const existing = myLike(photo.id);
     if (existing) {
       setLikes((prev) => prev.filter((l) => l.id !== existing.id));
@@ -243,7 +249,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
 
   const sendComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePhoto || !commentText.trim() || !guestName.trim() || !event) return;
+    if (!activePhoto || !commentText.trim() || !guestName.trim() || !event || !temRecursosInterativos(event)) return;
     setSendingComment(true);
     localStorage.setItem(`guest_name_${event.id}`, guestName.trim());
     const { data, error } = await supabase.from('photo_comments')
@@ -357,7 +363,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
                     <ZoomIn size={18} className="text-white" />
                   </div>
-                  {p.challenge_done && (
+                  {temRecursosInterativos(event) && p.challenge_done && (
                     <SeloDesafio className="absolute top-1 right-1 h-5 w-5 rotate-12 sm:h-[22px] sm:w-[22px]" />
                   )}
                   {socialAvailable && (likeCount(p.id) > 0 || commentCount(p.id) > 0) && (
@@ -430,9 +436,9 @@ export default function AlbumClient({ slug }: { slug: string }) {
                   </div>
                 </form>
               </div>
-            ) : (
+            ) : temRecursosInterativos(event) ? (
               <p className="text-center text-xs text-zinc-500 mt-3">Curtidas e comentários em breve neste álbum.</p>
-            )}
+            ) : null}
           </div>
         </div>
       )}
