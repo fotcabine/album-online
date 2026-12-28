@@ -2,11 +2,14 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { candidatosDesafio } from '@/lib/desafios';
 import { temRecursosInterativos } from '@/lib/planos';
 import SeloDesafio from '@/components/SeloDesafio';
+import TesteEncerrado from '@/components/TesteEncerrado';
+import UploadClient from './upload/UploadClient';
+import { MENSAGEM_ANFITRIA_PADRAO } from '@/lib/mensagemAnfitria';
+import { ehEventoTeste, fotosReais, limiteFotosTeste, testeExpirado } from '@/lib/teste';
 import {
   Heart,
   MessageCircle,
@@ -14,17 +17,17 @@ import {
   Camera,
   Loader2,
   X,
-  ZoomIn,
   Play,
   Pause,
   ChevronLeft,
   ChevronRight,
-  Maximize2
+  Maximize2,
+  Pencil,
+  Images
 } from 'lucide-react';
 
 export default function AlbumClient({ slug }: { slug: string }) {
   const currentSlug = slug;
-  const router = useRouter();
 
   const [event, setEvent] = useState<any>(null);
   const [photos, setPhotos] = useState<any[]>([]);
@@ -35,10 +38,23 @@ export default function AlbumClient({ slug }: { slug: string }) {
   const [socialAvailable, setSocialAvailable] = useState(true);
   const [guestName, setGuestName] = useState('');
   const [guestKey, setGuestKey] = useState('');
-  const [commentText, setCommentText] = useState('');
-  const [sendingComment, setSendingComment] = useState(false);
+  const [commentTexts, setCommentTexts] = useState<Record<string, string>>({});
+  const [sendingCommentId, setSendingCommentId] = useState<string | null>(null);
+  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
+  // Identidade do convidado: nome pedido uma vez, guardado no aparelho e
+  // usado para postar foto, comentar e curtir (quem fez o quê no feed).
+  const [nameDraft, setNameDraft] = useState('');
+  const [showNameModal, setShowNameModal] = useState(false);
+  const pendingActionRef = useRef<((nome: string) => void) | null>(null);
   // Desafios Surpresa 🎯 (estado no Supabase via RPC atômica)
   const [desafio, setDesafio] = useState<string | null>(null);
+  // Volta do envio: destaca a última foto postada no topo do feed.
+  const [fotoNova, setFotoNova] = useState(false);
+  // Página do evento (Felipe, 28/12/2026 às 16:49): foto, mensagem da
+  // contratante e abas "Enviar Fotos" / "Ver Galeria".
+  const [aba, setAba] = useState<'galeria' | 'enviar'>('galeria');
+  const [mensagemExpandida, setMensagemExpandida] = useState(false);
+  const [envioKey, setEnvioKey] = useState(0);
   const desafioTentadoRef = useRef(false);
 
   // Estados da Apresentação de Slides (Modo Telão)
@@ -69,8 +85,24 @@ export default function AlbumClient({ slug }: { slug: string }) {
             .order('created_at', { ascending: false });
 
           setPhotos((photosData || []).filter((ph: any) => !ph.hidden));
-          const savedName = localStorage.getItem(`guest_name_${eventData.id}`) || '';
+          // QR Code (?enviar=1): na primeira vez abre direto a tela de
+          // enviar fotos; depois, o álbum abre no feed e o convidado
+          // usa o botão "Enviar novas fotos" (Felipe, 28/12/2026 16:34).
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('enviar') === '1') {
+            // Primeira vez: abre na aba Enviar Fotos. Depois do primeiro
+            // envio, o QR abre a galeria e o convidado usa a aba/botão.
+            if (!localStorage.getItem(`allmoments_qr_envio_${eventData.id}`)) setAba('enviar');
+            window.history.replaceState(null, '', `/e/${currentSlug}`);
+          }
+          if (params.get('nova') === '1') {
+            setFotoNova(true);
+            window.history.replaceState(null, '', `/e/${currentSlug}`);
+            window.scrollTo({ top: 0 });
+          }
+          const savedName = localStorage.getItem('allmoments_guest_name') || localStorage.getItem(`guest_name_${eventData.id}`) || '';
           setGuestName(savedName);
+          setNameDraft(savedName);
           let key = localStorage.getItem('allmoments_guest_key') || '';
           if (!key) { key = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('allmoments_guest_key', key); }
           setGuestKey(key);
@@ -130,6 +162,18 @@ export default function AlbumClient({ slug }: { slug: string }) {
           setPhotos((prev) => prev.filter((p) => p.id !== deletedPhoto.id));
         }
       )
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'photo_likes', filter: `event_id=eq.${event.id}` }, (payload) => {
+        const nova = payload.new as any;
+        setLikes((prev) => prev.some((l) => l.id === nova.id) ? prev : [...prev, nova]);
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'photo_likes' }, (payload) => {
+        const antiga = payload.old as any;
+        setLikes((prev) => prev.filter((l) => l.id !== antiga.id));
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'photo_comments', filter: `event_id=eq.${event.id}` }, (payload) => {
+        const novo = payload.new as any;
+        if (!novo.hidden) setComments((prev) => prev.some((c) => c.id === novo.id) ? prev : [...prev, novo]);
+      })
       .subscribe();
 
     return () => {
@@ -168,8 +212,11 @@ export default function AlbumClient({ slug }: { slug: string }) {
 
   const aceitarDesafio = () => {
     if (!event || !desafio) return;
-    try { sessionStorage.setItem(`desafio_pendente_${event.id}`, desafio); } catch { /* URL já carrega */ }
-    router.push(`/e/${currentSlug}/upload?desafio=${encodeURIComponent(desafio)}`);
+    try { sessionStorage.setItem(`desafio_pendente_${event.id}`, desafio); } catch { /* aba lê da sessão */ }
+    setDesafio(null);
+    setEnvioKey((k) => k + 1);
+    setAba('enviar');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const recusarDesafio = async () => {
@@ -229,36 +276,102 @@ export default function AlbumClient({ slug }: { slug: string }) {
   };
 
   const likeCount = (photoId: string) => likes.filter((l) => l.photo_id === photoId).length;
-  const commentCount = (photoId: string) => comments.filter((c) => c.photo_id === photoId).length;
+  const commentsOf = (photoId: string) => comments.filter((c) => c.photo_id === photoId);
   const myLike = (photoId: string) => likes.find((l) => l.photo_id === photoId && l.guest_key === guestKey);
+  const isMessageCard = (p: any) => typeof p.image_url === 'string' && p.image_url.includes('/mensagem-');
+  const autorDe = (p: any) => (p.guest_name || '').trim() || 'Convidado';
+  const inicial = (nome: string) => (nome.trim()[0] || '?').toUpperCase();
+  const horaDe = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  };
+  const curtidoPor = (photoId: string) => {
+    const nomes = likes.filter((l) => l.photo_id === photoId).map((l) => (l.guest_name || '').trim() || 'Convidado');
+    if (!nomes.length) return '';
+    const visiveis = nomes.slice(0, 2).join(', ');
+    return nomes.length > 2 ? `Curtido por ${visiveis} e mais ${nomes.length - 2}` : `Curtido por ${visiveis}`;
+  };
+
+  const salvarNome = (nomeBruto: string) => {
+    const nome = nomeBruto.trim().slice(0, 60);
+    if (!nome) return '';
+    setGuestName(nome);
+    setNameDraft(nome);
+    try {
+      localStorage.setItem('allmoments_guest_name', nome);
+      if (event?.id) localStorage.setItem(`guest_name_${event.id}`, nome);
+    } catch { /* aparelho sem armazenamento: vale nesta visita */ }
+    return nome;
+  };
+
+  // Sem nome, nada de curtir/comentar como "Convidado": pede o nome antes
+  // e executa a ação pendente logo depois de salvar.
+  const exigirNome = (acao: (nome: string) => void): boolean => {
+    if (guestName.trim()) { acao(guestName.trim()); return true; }
+    pendingActionRef.current = acao;
+    setNameDraft('');
+    setShowNameModal(true);
+    return false;
+  };
+
+  const confirmarNome = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nome = salvarNome(nameDraft);
+    if (!nome) return;
+    setShowNameModal(false);
+    const acao = pendingActionRef.current;
+    pendingActionRef.current = null;
+    if (acao) acao(nome);
+  };
 
   const toggleLike = async (photo: any) => {
     if (!socialAvailable || !event || !temRecursosInterativos(event)) return;
-    const existing = myLike(photo.id);
-    if (existing) {
-      setLikes((prev) => prev.filter((l) => l.id !== existing.id));
-      const { error } = await supabase.from('photo_likes').delete().eq('id', existing.id);
-      if (error) setLikes((prev) => [...prev, existing]);
-    } else {
-      const { data, error } = await supabase.from('photo_likes')
-        .insert({ photo_id: photo.id, event_id: event.id, guest_name: guestName.trim() || 'Convidado', guest_key: guestKey })
-        .select().single();
-      if (!error && data) setLikes((prev) => [...prev, data]);
-    }
+    exigirNome(async (nome) => {
+      const existing = myLike(photo.id);
+      if (existing) {
+        setLikes((prev) => prev.filter((l) => l.id !== existing.id));
+        const { error } = await supabase.from('photo_likes').delete().eq('id', existing.id);
+        if (error) setLikes((prev) => [...prev, existing]);
+      } else {
+        const { data, error } = await supabase.from('photo_likes')
+          .insert({ photo_id: photo.id, event_id: event.id, guest_name: nome, guest_key: guestKey })
+          .select().single();
+        if (!error && data) setLikes((prev) => prev.some((l) => l.id === data.id) ? prev : [...prev, data]);
+      }
+    });
   };
 
-  const sendComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activePhoto || !commentText.trim() || !guestName.trim() || !event || !temRecursosInterativos(event)) return;
-    setSendingComment(true);
-    localStorage.setItem(`guest_name_${event.id}`, guestName.trim());
-    const { data, error } = await supabase.from('photo_comments')
-      .insert({ photo_id: activePhoto.id, event_id: event.id, guest_name: guestName.trim(), comment: commentText.trim().slice(0, 300) })
-      .select().single();
-    if (!error && data) { setComments((prev) => [...prev, data]); setCommentText(''); }
-    else alert('Não foi possível comentar agora. Tente de novo.');
-    setSendingComment(false);
+  const sendComment = async (photo: any) => {
+    const texto = (commentTexts[photo.id] || '').trim();
+    if (!texto || !event || !temRecursosInterativos(event)) return;
+    exigirNome(async (nome) => {
+      setSendingCommentId(photo.id);
+      const { data, error } = await supabase.from('photo_comments')
+        .insert({ photo_id: photo.id, event_id: event.id, guest_name: nome, comment: texto.slice(0, 300) })
+        .select().single();
+      if (!error && data) {
+        setComments((prev) => prev.some((c) => c.id === data.id) ? prev : [...prev, data]);
+        setCommentTexts((prev) => ({ ...prev, [photo.id]: '' }));
+      } else alert('Não foi possível comentar agora. Tente de novo.');
+      setSendingCommentId(null);
+    });
   };
+
+  const abrirEnviar = () => { setEnvioKey((k) => k + 1); setAba('enviar'); };
+  const concluirEnvio = async () => {
+    if (event?.id) {
+      const { data } = await supabase.from('photos').select('*')
+        .eq('event_id', event.id).order('created_at', { ascending: false });
+      if (data) setPhotos(data.filter((ph: any) => !ph.hidden));
+      const nomeSalvo = localStorage.getItem('allmoments_guest_name') || '';
+      if (nomeSalvo) { setGuestName(nomeSalvo); setNameDraft(nomeSalvo); }
+    }
+    setFotoNova(true);
+    setAba('galeria');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const mensagemAnfitria = (event?.host_message || '').trim() || MENSAGEM_ANFITRIA_PADRAO;
 
   if (loading) {
     return (
@@ -283,6 +396,9 @@ export default function AlbumClient({ slug }: { slug: string }) {
       </div>
     );
   }
+
+  // Teste grátis encerrado (24h): link fecha com chamada para contratar.
+  if (testeExpirado(event)) return <TesteEncerrado />;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white relative overflow-x-hidden flex flex-col justify-between">
@@ -313,72 +429,229 @@ export default function AlbumClient({ slug }: { slug: string }) {
           </div>
         </header>
 
-        <section className="text-center py-8 px-4 flex flex-col items-center">
-          <h1 className="text-2xl md:text-4xl font-serif font-bold tracking-wide drop-shadow text-white">
-            {event.title}
-          </h1>
-          <p className="mt-1 text-xs md:text-sm text-[#FF6600] font-medium tracking-wide">
-            {new Date(event.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              onClick={startSlideshow}
-              disabled={photos.length === 0}
-              className="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-white border border-[#FF6600]/40 px-6 py-3 rounded-full transition disabled:opacity-40 shadow-lg font-semibold text-xs md:text-sm tracking-wide cursor-pointer hover:border-[#FF6600]"
-            >
-              <Maximize2 size={16} className="text-[#FF6600]" />
-              Apresentação no Telão
-            </button>
-
-            <a
-              href={`/e/${currentSlug}/upload`}
-              className="inline-flex items-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white px-6 py-3 rounded-full transition shadow-lg shadow-[#FF6600]/25 font-semibold text-xs md:text-sm tracking-wide"
-            >
-              <Camera size={16} />
-              Enviar fotos
-            </a>
+        {/* Página do evento: foto, título, data e mensagem da contratante */}
+        <section className="mx-auto w-full max-w-xl px-3 pt-4 sm:px-4">
+          <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/95 shadow-2xl">
+            {event.bg_image_url ? (
+              <div className="relative">
+                <img src={event.bg_image_url} alt={`Foto de ${event.title}`} className="h-64 w-full object-cover sm:h-80" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 px-5 pb-4 text-center">
+                  <h1 className="font-serif text-3xl font-bold tracking-wide text-white drop-shadow md:text-4xl">{event.title}</h1>
+                  <p className="mt-1 text-xs font-medium tracking-wide text-[#FFB27A] md:text-sm">
+                    {new Date(event.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-gradient-to-br from-zinc-900 via-black to-[#FF6600]/25 px-5 py-10 text-center">
+                <h1 className="font-serif text-3xl font-bold tracking-wide text-white md:text-4xl">{event.title}</h1>
+                <p className="mt-1 text-xs font-medium tracking-wide text-[#FF6600] md:text-sm">
+                  {new Date(event.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}
+                </p>
+              </div>
+            )}
+            <div className="px-5 py-4 text-center">
+              <p className={`whitespace-pre-line text-sm leading-relaxed text-zinc-200 ${mensagemExpandida ? '' : 'line-clamp-4'}`}>
+                {mensagemAnfitria}
+              </p>
+              {mensagemAnfitria.length > 220 && (
+                <button type="button" onClick={() => setMensagemExpandida((v) => !v)}
+                  className="mt-1.5 cursor-pointer text-xs font-semibold text-[#FF6600] hover:text-white">
+                  {mensagemExpandida ? 'Ver menos' : 'Ver mais'}
+                </button>
+              )}
+              {ehEventoTeste(event) && (
+                <p className="mt-3 inline-block rounded-full border border-[#FF6600]/50 bg-[#FF6600]/15 px-4 py-2 text-xs font-bold text-[#FF6600]">
+                  🧪 Teste grátis • {fotosReais(photos)}/{limiteFotosTeste(event)} fotos
+                  {event.demo_expires_at
+                    ? ` • aberto até ${new Date(event.demo_expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+                    : ''}
+                </p>
+              )}
+            </div>
+            {/* Abas Enviar Fotos / Ver Galeria */}
+            <div className="grid grid-cols-2 border-t border-zinc-800" role="tablist" aria-label="Álbum do evento">
+              <button type="button" role="tab" aria-selected={aba === 'enviar'} onClick={abrirEnviar}
+                className={`flex cursor-pointer items-center justify-center gap-2 px-4 py-3.5 text-sm font-bold transition ${aba === 'enviar' ? 'bg-[#FF6600] text-white' : 'bg-black/40 text-zinc-300 hover:text-white'}`}>
+                <Camera size={17} /> Enviar Fotos
+              </button>
+              <button type="button" role="tab" aria-selected={aba === 'galeria'} onClick={() => setAba('galeria')}
+                className={`flex cursor-pointer items-center justify-center gap-2 px-4 py-3.5 text-sm font-bold transition ${aba === 'galeria' ? 'bg-[#FF6600] text-white' : 'bg-black/40 text-zinc-300 hover:text-white'}`}>
+                <Images size={17} /> Ver Galeria
+                <span className="rounded-full bg-black/35 px-2 py-0.5 text-[11px] font-semibold">{photos.length}</span>
+              </button>
+            </div>
           </div>
+          {aba === 'galeria' && photos.length > 0 && (
+            <div className="mt-3 flex justify-center">
+              <button onClick={startSlideshow}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#FF6600]/40 bg-zinc-900 px-5 py-2.5 text-xs font-semibold tracking-wide text-white shadow-lg transition hover:border-[#FF6600] hover:bg-zinc-800">
+                <Maximize2 size={15} className="text-[#FF6600]" /> Apresentação no Telão
+              </button>
+            </div>
+          )}
         </section>
 
-        <section className="max-w-5xl mx-auto w-full px-4 py-4 flex-1">
+        {aba === 'enviar' ? (
+          <section className="mx-auto w-full max-w-xl flex-1">
+            <UploadClient key={envioKey} slug={currentSlug} embutido aoConcluir={concluirEnvio} />
+          </section>
+        ) : (
+        <section className="max-w-xl mx-auto w-full px-3 sm:px-4 py-4 flex-1">
+          {/* Identidade: nome uma vez, usado em foto, comentário e curtida */}
+          <div className="mb-5 bg-zinc-900/90 border border-zinc-800 rounded-2xl px-4 py-3 flex items-center gap-3">
+            <span className="shrink-0 w-10 h-10 rounded-full bg-[#FF6600] text-white font-black flex items-center justify-center">
+              {guestName.trim() ? inicial(guestName) : '?'}
+            </span>
+            {guestName.trim() ? (
+              <>
+                <p className="flex-1 text-sm text-zinc-300">Você está participando como <strong className="text-white">{guestName}</strong></p>
+                <button
+                  onClick={() => { setNameDraft(guestName); pendingActionRef.current = null; setShowNameModal(true); }}
+                  className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[#FF6600] hover:text-white cursor-pointer"
+                >
+                  <Pencil size={13} /> Trocar nome
+                </button>
+              </>
+            ) : (
+              <form
+                className="flex-1 flex gap-2"
+                onSubmit={(e) => { e.preventDefault(); salvarNome(nameDraft); }}
+              >
+                <input
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder="Seu nome para aparecer no feed"
+                  maxLength={60}
+                  className="flex-1 min-w-0 bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-3 py-2 text-sm outline-none"
+                />
+                <button type="submit" disabled={!nameDraft.trim()} className="shrink-0 bg-[#FF6600] hover:bg-[#E65C00] text-white text-sm font-semibold px-4 rounded-xl cursor-pointer disabled:opacity-40">
+                  Salvar
+                </button>
+              </form>
+            )}
+          </div>
+
           {photos.length === 0 ? (
             <p className="text-center text-zinc-400 mt-16 font-light text-sm">
               Nenhuma foto enviada até o momento. As novas fotos aparecerão aqui instantaneamente.
             </p>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3.5">
-              {photos.map((p) => (
-                <div
-                  key={p.id}
-                  onClick={() => setActivePhoto(p)}
-                  className="group relative aspect-square overflow-hidden rounded-lg bg-zinc-900 border border-zinc-800 shadow cursor-pointer hover:border-[#FF6600] transition"
-                >
-                  <img
-                    src={p.image_url}
-                    alt="Foto do evento"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                    <ZoomIn size={18} className="text-white" />
-                  </div>
-                  {temRecursosInterativos(event) && p.challenge_done && (
-                    <SeloDesafio className="absolute top-1 right-1 h-5 w-5 rotate-12 sm:h-[22px] sm:w-[22px]" />
-                  )}
-                  {socialAvailable && (likeCount(p.id) > 0 || commentCount(p.id) > 0) && (
-                    <div className="absolute bottom-1.5 left-1.5 flex items-center gap-2 bg-black/70 rounded-full px-2 py-0.5 text-[10px] text-white">
-                      <span className="inline-flex items-center gap-0.5"><Heart size={11} className="text-[#FF6600]" />{likeCount(p.id)}</span>
-                      <span className="inline-flex items-center gap-0.5"><MessageCircle size={11} />{commentCount(p.id)}</span>
+            <div className="space-y-6">
+              {photos.map((p, indice) => {
+                const autor = autorDe(p);
+                const comentarios = commentsOf(p.id);
+                const mostrarTodos = expandedComments[p.id];
+                const visiveis = mostrarTodos ? comentarios : comentarios.slice(-4);
+                const interativo = socialAvailable && temRecursosInterativos(event);
+                return (
+                  <article key={p.id} className={`bg-zinc-900/95 border rounded-3xl overflow-hidden shadow-xl ${fotoNova && indice === 0 ? 'border-[#FF6600] ring-2 ring-[#FF6600]/60' : 'border-zinc-800'}`}>
+                    <div className="flex items-center gap-3 px-4 py-3">
+                      <span className="shrink-0 w-10 h-10 rounded-full bg-zinc-800 border border-[#FF6600]/50 text-[#FF6600] font-black flex items-center justify-center">
+                        {inicial(autor)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-white truncate">{autor}</p>
+                        <p className="text-[11px] text-zinc-500">
+                          {isMessageCard(p) ? '💬 deixou um recado' : 'postou uma foto'}{horaDe(p.created_at) ? ` • ${horaDe(p.created_at)}` : ''}
+                        </p>
+                      </div>
+                      {fotoNova && indice === 0 && (
+                        <span className="ml-auto shrink-0 rounded-full bg-[#FF6600] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+                          ✨ Sua foto entrou
+                        </span>
+                      )}
+                      {temRecursosInterativos(event) && p.challenge_done && (
+                        <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                          <SeloDesafio className="h-6 w-6 rotate-12" /> Desafio cumprido
+                        </span>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    <button type="button" onClick={() => setActivePhoto(p)} className="relative block w-full cursor-zoom-in" title="Ampliar foto">
+                      <img
+                        src={p.image_url}
+                        alt={isMessageCard(p) ? `Recado de ${autor}` : `Foto enviada por ${autor}`}
+                        className="w-full max-h-[75vh] object-cover bg-black"
+                        loading="lazy"
+                      />
+                    </button>
+
+                    {interativo ? (
+                      <div className="px-4 py-3">
+                        <div className="flex items-center gap-4">
+                          <button
+                            onClick={() => toggleLike(p)}
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold cursor-pointer"
+                            title={myLike(p.id) ? 'Descurtir' : 'Curtir'}
+                          >
+                            <Heart size={22} className={myLike(p.id) ? 'text-[#FF6600] fill-[#FF6600]' : 'text-zinc-300'} />
+                            {likeCount(p.id)} {likeCount(p.id) === 1 ? 'curtida' : 'curtidas'}
+                          </button>
+                          <span className="inline-flex items-center gap-1.5 text-sm text-zinc-400">
+                            <MessageCircle size={20} /> {comentarios.length} {comentarios.length === 1 ? 'comentário' : 'comentários'}
+                          </span>
+                        </div>
+                        {curtidoPor(p.id) && <p className="mt-1.5 text-xs text-zinc-500">{curtidoPor(p.id)}</p>}
+
+                        <div className="mt-3 space-y-2">
+                          {comentarios.length > 4 && !mostrarTodos && (
+                            <button
+                              onClick={() => setExpandedComments((prev) => ({ ...prev, [p.id]: true }))}
+                              className="text-xs font-semibold text-zinc-400 hover:text-[#FF6600] cursor-pointer"
+                            >
+                              Ver todos os {comentarios.length} comentários
+                            </button>
+                          )}
+                          {visiveis.map((c) => (
+                            <p key={c.id} className="text-sm text-zinc-200 leading-snug">
+                              <strong className="text-[#FF6600]">{(c.guest_name || '').trim() || 'Convidado'}</strong>{' '}
+                              <span className="text-zinc-500 text-[11px]">{horaDe(c.created_at)}</span>
+                              <br />{c.comment}
+                            </p>
+                          ))}
+                          {comentarios.length === 0 && (
+                            <p className="text-xs text-zinc-500">Nenhum comentário ainda. Seja o primeiro!</p>
+                          )}
+                        </div>
+
+                        <form
+                          className="mt-3 flex items-center gap-2"
+                          onSubmit={(e) => { e.preventDefault(); sendComment(p); }}
+                        >
+                          <span className="shrink-0 w-8 h-8 rounded-full bg-[#FF6600] text-white text-xs font-black flex items-center justify-center">
+                            {guestName.trim() ? inicial(guestName) : '?'}
+                          </span>
+                          <input
+                            value={commentTexts[p.id] || ''}
+                            onChange={(e) => setCommentTexts((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                            placeholder={guestName.trim() ? `Comentar como ${guestName}...` : 'Comentar... (pedimos seu nome)'}
+                            maxLength={300}
+                            className="flex-1 min-w-0 bg-black border border-zinc-700 focus:border-[#FF6600] rounded-full px-4 py-2.5 text-sm outline-none"
+                          />
+                          <button
+                            type="submit"
+                            disabled={sendingCommentId === p.id || !(commentTexts[p.id] || '').trim()}
+                            className="shrink-0 bg-[#FF6600] hover:bg-[#E65C00] text-white p-2.5 rounded-full cursor-pointer disabled:opacity-40"
+                            title="Enviar comentário"
+                          >
+                            {sendingCommentId === p.id ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                          </button>
+                        </form>
+                      </div>
+                    ) : temRecursosInterativos(event) ? (
+                      <p className="px-4 py-3 text-xs text-zinc-500">Curtidas e comentários em breve neste álbum.</p>
+                    ) : null}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
+        )}
 
-        <footer className="py-5 text-xs text-zinc-500 border-t border-zinc-900 bg-black/80 flex flex-col items-center justify-center gap-1.5">
+        <footer className="py-5 pb-24 text-xs text-zinc-500 border-t border-zinc-900 bg-black/80 flex flex-col items-center justify-center gap-1.5">
           <Image
             src="/logo-fundo-preto.png"
             alt="FotCabine"
@@ -389,6 +662,16 @@ export default function AlbumClient({ slug }: { slug: string }) {
           <span>FotCabine • Álbum Digital do Evento</span>
         </footer>
       </div>
+
+      {!isSlideshow && aba === 'galeria' && (
+        <button
+          type="button"
+          onClick={abrirEnviar}
+          className="fixed bottom-4 left-1/2 z-40 inline-flex -translate-x-1/2 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-[#FF6600] px-6 py-3.5 text-sm font-bold text-white shadow-2xl shadow-[#FF6600]/40 transition hover:bg-[#E65C00]"
+        >
+          <Camera size={18} /> {photos.length > 0 ? 'Enviar novas fotos' : 'Enviar fotos'}
+        </button>
+      )}
 
       {desafio && (
         <div className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4 backdrop-blur-md">
@@ -410,36 +693,40 @@ export default function AlbumClient({ slug }: { slug: string }) {
             <X size={22} />
           </button>
           <div className="relative w-full max-w-3xl max-h-full overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <img src={activePhoto.image_url} alt="Visualização ampliada" className="max-h-[62vh] w-full object-contain rounded-xl shadow-2xl border border-zinc-800 bg-black" />
-            {activePhoto.guest_name && <p className="text-center text-xs text-zinc-400 mt-2">Enviada por <strong className="text-white">{activePhoto.guest_name}</strong></p>}
-            {socialAvailable ? (
-              <div className="mt-3 bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
-                <button onClick={() => toggleLike(activePhoto)} className="inline-flex items-center gap-2 text-sm font-semibold cursor-pointer">
-                  <Heart size={20} className={myLike(activePhoto.id) ? 'text-[#FF6600] fill-[#FF6600]' : 'text-zinc-300'} />
-                  {likeCount(activePhoto.id)} {likeCount(activePhoto.id) === 1 ? 'curtida' : 'curtidas'}
-                </button>
-                <div className="mt-3 space-y-2 max-h-40 overflow-y-auto">
-                  {comments.filter((c) => c.photo_id === activePhoto.id).map((c) => (
-                    <p key={c.id} className="text-sm text-zinc-200"><strong className="text-[#FF6600]">{c.guest_name}:</strong> {c.comment}</p>
-                  ))}
-                  {commentCount(activePhoto.id) === 0 && <p className="text-xs text-zinc-500">Nenhum comentário ainda. Seja o primeiro!</p>}
-                </div>
-                <form onSubmit={sendComment} className="mt-3 space-y-2">
-                  {!guestName && (
-                    <input value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Seu nome" required className="w-full bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-3 py-2 text-sm outline-none" />
-                  )}
-                  <div className="flex gap-2">
-                    <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Comentar nesta foto..." maxLength={300} required className="flex-1 bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-3 py-2 text-sm outline-none" />
-                    <button type="submit" disabled={sendingComment} className="bg-[#FF6600] hover:bg-[#E65C00] text-white px-4 rounded-xl cursor-pointer disabled:opacity-50" title="Enviar comentário">
-                      {sendingComment ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            ) : temRecursosInterativos(event) ? (
-              <p className="text-center text-xs text-zinc-500 mt-3">Curtidas e comentários em breve neste álbum.</p>
-            ) : null}
+            <img src={activePhoto.image_url} alt="Visualização ampliada" className="max-h-[82vh] w-full object-contain rounded-xl shadow-2xl border border-zinc-800 bg-black" />
+            <p className="text-center text-xs text-zinc-400 mt-2">
+              {isMessageCard(activePhoto) ? 'Recado de ' : 'Enviada por '}
+              <strong className="text-white">{autorDe(activePhoto)}</strong>
+            </p>
           </div>
+        </div>
+      )}
+
+      {showNameModal && (
+        <div className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4 backdrop-blur-md">
+          <form onSubmit={confirmarNome} className="w-full max-w-sm bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-6 shadow-2xl shadow-[#FF6600]/30">
+            <h2 className="text-xl font-black">Como você quer aparecer?</h2>
+            <p className="mt-1 text-sm text-zinc-400">Seu nome aparece nas suas fotos, comentários e curtidas. Pedimos uma vez só — fica guardado neste aparelho.</p>
+            <input
+              autoFocus
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder="Seu nome"
+              maxLength={60}
+              required
+              className="mt-4 w-full bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-4 py-3 text-sm outline-none"
+            />
+            <button type="submit" disabled={!nameDraft.trim()} className="mt-4 w-full bg-[#FF6600] hover:bg-[#E65C00] text-white font-bold py-3 rounded-xl cursor-pointer disabled:opacity-40">
+              Salvar e continuar
+            </button>
+            <button
+              type="button"
+              onClick={() => { setShowNameModal(false); pendingActionRef.current = null; }}
+              className="mt-2 w-full text-zinc-400 hover:text-white py-2 text-xs cursor-pointer"
+            >
+              Agora não
+            </button>
+          </form>
         </div>
       )}
 

@@ -158,7 +158,7 @@ export default function AdminPage() {
   // Abrir Modal do QR Code e desenhar diretamente no Canvas
   const openQrModal = (ev: EventItem) => {
     setModalEvent(ev);
-    const uploadUrl = `${window.location.origin}/e/${ev.slug}/upload`;
+    const uploadUrl = `${window.location.origin}/e/${ev.slug}?enviar=1`;
     setModalUrl(uploadUrl);
     setIsModalOpen(true);
 

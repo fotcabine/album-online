@@ -4,8 +4,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { UploadCloud, CheckCircle, Loader2, Image as ImageIcon, MessageSquareHeart, Send, ArrowRight } from 'lucide-react';
+import TesteEncerrado from '@/components/TesteEncerrado';
+import { ehEventoTeste, fotosRestantesTeste, limiteFotosTeste, testeExpirado } from '@/lib/teste';
 
-export default function UploadClient({ slug }: { slug: string }) {
+// embutido: dentro da aba "Enviar Fotos" da página do evento
+// (Felipe, 28/12/2026 às 16:49) — sem cabeçalho/rodapé próprios e, ao
+// concluir, avisa a página para abrir a galeria atualizada.
+export default function UploadClient({ slug, embutido = false, aoConcluir }: {
+  slug: string;
+  embutido?: boolean;
+  aoConcluir?: () => void;
+}) {
   const currentSlug = slug;
 
   const [event, setEvent] = useState<any>(null);
@@ -18,7 +27,7 @@ export default function UploadClient({ slug }: { slug: string }) {
   const [generatingMessageCard, setGeneratingMessageCard] = useState(false);
   const [messageSentSuccess, setMessageSentSuccess] = useState(false);
 
-  // Estados do Envio de Fotos (sem campo de nome na tela)
+  // Estados do Envio de Fotos (nome do convidado aparece no feed)
   const [guestName, setGuestName] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -26,8 +35,22 @@ export default function UploadClient({ slug }: { slug: string }) {
   const [uploadComplete, setUploadComplete] = useState(false);
   const [limitWarning, setLimitWarning] = useState<string | null>(null);
   const [desafio, setDesafio] = useState<string | null>(null);
+  // Teste grátis: fotos reais já no álbum, para respeitar o limite.
+  const [fotosNoTeste, setFotosNoTeste] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const voltarTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Ao terminar o envio, volta sozinho ao álbum atualizado, com a
+  // última foto postada no topo (Felipe, 28/12/2026 às 16:34).
+  useEffect(() => {
+    if (!uploadComplete) return;
+    voltarTimerRef.current = setTimeout(() => {
+      if (aoConcluir) aoConcluir();
+      else window.location.href = `/e/${currentSlug}?nova=1`;
+    }, 1800);
+    return () => { if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current); };
+  }, [uploadComplete, currentSlug, aoConcluir]);
 
   useEffect(() => {
     async function loadEvent() {
@@ -35,28 +58,37 @@ export default function UploadClient({ slug }: { slug: string }) {
       try {
         const { data, error } = await supabase
           .from('events')
-          .select('id, title, event_date, bg_image_url')
+          .select('*')
           .eq('slug', currentSlug)
           .maybeSingle();
 
         if (error) console.error('Erro ao buscar evento:', error);
         if (data) {
           setEvent(data);
-          const d = new URLSearchParams(window.location.search).get('desafio') || sessionStorage.getItem(`desafio_pendente_${data.id}`);
+          if (ehEventoTeste(data)) {
+            const { data: existentes } = await supabase
+              .from('photos')
+              .select('image_url')
+              .eq('event_id', data.id);
+            setFotosNoTeste(
+              (existentes || []).filter((p: any) => !String(p.image_url || '').includes('/mensagem-')).length,
+            );
+          }
+          const params = new URLSearchParams(window.location.search);
+          const d = params.get('desafio') || sessionStorage.getItem(`desafio_pendente_${data.id}`);
           if (d) { setDesafio(d); setShowWelcomeMessage(false); }
+          // QR Code: direto para enviar fotos, sem tela de recado antes.
+          const veioDoQr = embutido || params.get('origem') === 'qr' || params.get('enviar') === '1';
           
           const hasLeftMessage = localStorage.getItem(`msg_sent_${data.id}`);
-          const savedGuestName = localStorage.getItem(`guest_name_${data.id}`);
+          const savedGuestName = localStorage.getItem('allmoments_guest_name') || localStorage.getItem(`guest_name_${data.id}`);
 
           if (savedGuestName) {
             setGuestName(savedGuestName);
+            setAuthorName(savedGuestName);
           }
 
-          if (!hasLeftMessage) {
-            setShowWelcomeMessage(true);
-          } else {
-            setShowWelcomeMessage(false);
-          }
+          setShowWelcomeMessage(!hasLeftMessage && !d && !veioDoQr);
         }
       } catch (err) {
         console.error(err);
@@ -204,14 +236,23 @@ export default function UploadClient({ slug }: { slug: string }) {
         .from('photos')
         .getPublicUrl(fileName);
 
-      await supabase.from('photos').insert({
+      const { error: insertError } = await supabase.from('photos').insert({
         event_id: event.id,
         image_url: publicUrlData.publicUrl,
         guest_name: authorName.trim(),
       });
+      if (insertError) {
+        await supabase.storage.from('photos').remove([fileName]).catch(() => {});
+        throw new Error(
+          /TESTE_ENCERRADO/.test(insertError.message || '')
+            ? 'O teste grátis encerrou (24 horas). Chame a Fot Cabine para contratar o ALL MOMENTS para o seu evento!'
+            : insertError.message,
+        );
+      }
 
       localStorage.setItem(`msg_sent_${event.id}`, 'true');
       localStorage.setItem(`guest_name_${event.id}`, authorName.trim());
+      localStorage.setItem('allmoments_guest_name', authorName.trim());
 
       setGuestName(authorName.trim());
       setMessageSentSuccess(true);
@@ -233,9 +274,23 @@ export default function UploadClient({ slug }: { slug: string }) {
     setLimitWarning(null);
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      if (files.length > 3) {
-        setLimitWarning('Limite máximo de 3 fotos por envio.');
-        setSelectedFiles(files.slice(0, 3));
+      // No teste grátis, o teto é o limite do demo (15 fotos no total).
+      const restantes = ehEventoTeste(event)
+        ? fotosRestantesTeste(event, fotosNoTeste)
+        : 3;
+      const maximo = Math.min(3, restantes);
+      if (maximo <= 0) {
+        setLimitWarning(
+          `Limite do teste atingido: ${limiteFotosTeste(event)} fotos. No evento de verdade, fotos ilimitadas — chame a Fot Cabine!`,
+        );
+        setSelectedFiles([]);
+      } else if (files.length > maximo) {
+        setLimitWarning(
+          ehEventoTeste(event) && restantes < 3
+            ? `No teste restam ${restantes} foto(s) de ${limiteFotosTeste(event)}.`
+            : 'Limite máximo de 3 fotos por envio.',
+        );
+        setSelectedFiles(files.slice(0, maximo));
       } else {
         setSelectedFiles(files);
       }
@@ -244,13 +299,28 @@ export default function UploadClient({ slug }: { slug: string }) {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedFiles.length === 0 || !event) return;
+    if (selectedFiles.length === 0 || !event || !guestName.trim()) return;
+    try {
+      localStorage.setItem('allmoments_guest_name', guestName.trim());
+      localStorage.setItem(`guest_name_${event.id}`, guestName.trim());
+    } catch { /* nome vale neste envio */ }
 
     setUploading(true);
     setUploadProgress(0);
 
-    const filesToUpload = selectedFiles.slice(0, 3);
+    const restantes = ehEventoTeste(event)
+      ? fotosRestantesTeste(event, fotosNoTeste)
+      : 3;
+    const filesToUpload = selectedFiles.slice(0, Math.min(3, restantes));
+    if (filesToUpload.length === 0) {
+      setUploading(false);
+      setLimitWarning(
+        `Limite do teste atingido: ${limiteFotosTeste(event)} fotos. No evento de verdade, fotos ilimitadas — chame a Fot Cabine!`,
+      );
+      return;
+    }
     let completed = 0;
+    let bloqueado: string | null = null;
 
     for (const file of filesToUpload) {
       try {
@@ -267,11 +337,22 @@ export default function UploadClient({ slug }: { slug: string }) {
           .from('photos')
           .getPublicUrl(fileName);
 
-        const { data: inserted } = await supabase.from('photos').insert({
+        const { data: inserted, error: insertError } = await supabase.from('photos').insert({
           event_id: event.id,
           image_url: publicUrlData.publicUrl,
-          guest_name: guestName.trim() || 'Convidado',
+          guest_name: guestName.trim(),
         }).select('id').maybeSingle();
+        if (insertError) {
+          // Trava do banco (limite/expiração do teste): remove o arquivo
+          // órfão do storage e avisa com mensagem clara.
+          await supabase.storage.from('photos').remove([fileName]).catch(() => {});
+          bloqueado = /TESTE_LIMITE_FOTOS/.test(insertError.message || '')
+            ? `Limite do teste atingido: ${limiteFotosTeste(event)} fotos. No evento de verdade, fotos ilimitadas — chame a Fot Cabine!`
+            : /TESTE_ENCERRADO/.test(insertError.message || '')
+              ? 'O teste grátis encerrou (24 horas). Chame a Fot Cabine para contratar o ALL MOMENTS para o seu evento!'
+              : 'Não foi possível enviar esta foto. Tente de novo.';
+          break;
+        }
         if (desafio && inserted?.id) {
           // Marca a foto como desafio cumprido e limpa o pendente, de forma
           // atômica no banco. Só a primeira foto enviada leva o selo.
@@ -290,6 +371,7 @@ export default function UploadClient({ slug }: { slug: string }) {
         }
 
         completed++;
+        if (ehEventoTeste(event)) setFotosNoTeste((n) => n + 1);
         setUploadProgress(Math.round((completed / filesToUpload.length) * 100));
       } catch (err) {
         console.error('Erro ao enviar foto:', err);
@@ -297,12 +379,18 @@ export default function UploadClient({ slug }: { slug: string }) {
     }
 
     setUploading(false);
-    setUploadComplete(true);
+    if (bloqueado) setLimitWarning(bloqueado);
+    if (completed > 0) {
+      // Primeira vez concluída: próximos QRs abrem o feed direto.
+      try { localStorage.setItem(`allmoments_qr_envio_${event.id}`, 'true'); } catch { /* ok */ }
+      setUploadComplete(true);
+    }
+    else if (!bloqueado) setLimitWarning('Não foi possível enviar as fotos. Tente de novo.');
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
+      <div className={`${embutido ? 'py-16' : 'min-h-screen'} bg-zinc-950 text-white flex items-center justify-center`}>
         <Loader2 className="animate-spin text-[#FF6600]" size={36} />
       </div>
     );
@@ -310,7 +398,7 @@ export default function UploadClient({ slug }: { slug: string }) {
 
   if (!event) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center p-6 text-center">
+      <div className={`${embutido ? 'py-16' : 'min-h-screen'} bg-zinc-950 text-white flex flex-col items-center justify-center p-6 text-center`}>
         <Image
           src="/logo-fundo-preto.png"
           alt="FotCabine"
@@ -324,18 +412,21 @@ export default function UploadClient({ slug }: { slug: string }) {
     );
   }
 
+  if (testeExpirado(event)) return <TesteEncerrado />;
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-white relative flex flex-col justify-between selection:bg-[#FF6600]">
-      {event.bg_image_url && (
+    <div className={`${embutido ? '' : 'min-h-screen'} bg-zinc-950 text-white relative flex flex-col justify-between selection:bg-[#FF6600]`}>
+      {!embutido && event.bg_image_url && (
         <div
           className="fixed inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-20 filter saturate-50 contrast-125 z-0"
           style={{ backgroundImage: `url('${event.bg_image_url}')` }}
         />
       )}
-      <div className="fixed inset-0 bg-gradient-to-b from-black/85 via-black/60 to-black/90 pointer-events-none z-0" />
+      {!embutido && <div className="fixed inset-0 bg-gradient-to-b from-black/85 via-black/60 to-black/90 pointer-events-none z-0" />}
 
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 
+      {!embutido && (
       <header className="relative z-10 bg-black/90 border-b-4 border-[#FF6600] px-6 py-4 shadow-md backdrop-blur-md">
         <div className="max-w-xl mx-auto flex items-center justify-between">
           <Image
@@ -351,9 +442,10 @@ export default function UploadClient({ slug }: { slug: string }) {
           </span>
         </div>
       </header>
+      )}
 
       {showWelcomeMessage ? (
-        <main className="relative z-10 max-w-lg mx-auto w-full p-6 flex-1 flex flex-col justify-center">
+        <main className={`relative z-10 max-w-lg mx-auto w-full ${embutido ? 'px-3 py-5' : 'p-6'} flex-1 flex flex-col justify-center`}>
           <div className="text-center mb-6">
             <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>
             <p className="text-xs text-zinc-300 mt-1">
@@ -399,8 +491,17 @@ export default function UploadClient({ slug }: { slug: string }) {
             </div>
 
             {messageSentSuccess ? (
-              <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs py-3 rounded-xl text-center font-medium flex items-center justify-center gap-1.5">
-                <CheckCircle size={16} /> Mensagem gravada no álbum com sucesso!
+              <div className="space-y-2">
+                <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs py-3 rounded-xl text-center font-medium flex items-center justify-center gap-1.5">
+                  <CheckCircle size={16} /> Mensagem gravada no álbum com sucesso!
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { if (aoConcluir) aoConcluir(); else window.location.href = `/e/${currentSlug}`; }}
+                  className="flex w-full items-center justify-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white py-3 rounded-xl transition text-sm font-bold cursor-pointer"
+                >
+                  Ver o álbum <ArrowRight size={16} />
+                </button>
               </div>
             ) : (
               <div className="space-y-2 pt-2">
@@ -434,10 +535,20 @@ export default function UploadClient({ slug }: { slug: string }) {
           </form>
         </main>
       ) : (
-        <main className="relative z-10 max-w-lg mx-auto w-full p-6 flex-1 flex flex-col justify-center">
+        <main className={`relative z-10 max-w-lg mx-auto w-full ${embutido ? 'px-3 py-5' : 'p-6'} flex-1 flex flex-col justify-center`}>
+          {!embutido && (
+            <a href={`/e/${currentSlug}`} className="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 hover:text-[#FF6600] transition">
+              ← Voltar ao álbum
+            </a>
+          )}
           <div className="text-center mb-6">
-            <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>
+            {!embutido && <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>}
             <p className="text-xs text-zinc-400 mt-1">Envie até 3 fotos tiradas na festa para o álbum</p>
+            {ehEventoTeste(event) && (
+              <p className="mt-3 inline-block bg-[#FF6600]/15 border border-[#FF6600]/50 text-[#FF6600] text-xs font-bold px-4 py-2 rounded-full">
+                🧪 Teste grátis • {fotosNoTeste}/{limiteFotosTeste(event)} fotos
+              </p>
+            )}
             {desafio && (
               <div className="mt-4 bg-[#FF6600]/15 border border-[#FF6600] rounded-2xl px-4 py-3 text-left">
                 <p className="text-xs font-black uppercase tracking-widest text-[#FF6600]">🎯 Seu Desafio Surpresa</p>
@@ -453,23 +564,43 @@ export default function UploadClient({ slug }: { slug: string }) {
               <div>
                 <h2 className="text-xl font-bold text-white">Fotos Recebidas!</h2>
                 <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                  Suas fotos foram enviadas com sucesso e já estão no álbum oficial do evento.
+                  Suas fotos já estão no álbum. Voltando ao álbum atualizado, com sua foto no topo...
                 </p>
               </div>
               <button
+                type="button"
+                onClick={() => { if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current); if (aoConcluir) aoConcluir(); else window.location.href = `/e/${currentSlug}?nova=1`; }}
+                className="flex w-full items-center justify-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white py-3.5 rounded-xl transition text-sm font-bold shadow-lg shadow-[#FF6600]/25 cursor-pointer"
+              >
+                Ver o álbum atualizado <ArrowRight size={16} />
+              </button>
+              <button
                 onClick={() => {
+                  if (voltarTimerRef.current) clearTimeout(voltarTimerRef.current);
                   setUploadComplete(false);
                   setSelectedFiles([]);
                   setUploadProgress(0);
                   setLimitWarning(null);
                 }}
-                className="w-full bg-[#FF6600] hover:bg-[#E65C00] text-white py-3 rounded-xl transition text-xs font-semibold shadow-lg shadow-[#FF6600]/25 cursor-pointer"
+                className="w-full border border-zinc-700 hover:border-[#FF6600] text-zinc-200 hover:text-white py-3 rounded-xl transition text-xs font-semibold cursor-pointer"
               >
-                Enviar Outras Fotos
+                Enviar outras fotos
               </button>
             </div>
           ) : (
             <form onSubmit={handleUpload} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5">
+              <div>
+                <label className="block text-xs uppercase font-medium text-zinc-300 mb-2">Seu nome (aparece no feed)</label>
+                <input
+                  type="text"
+                  required
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Ex: Larissa Oliveira"
+                  maxLength={60}
+                  className="w-full bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-4 py-2.5 text-white placeholder-zinc-500 outline-none text-sm transition"
+                />
+              </div>
               <div>
                 <div className="flex justify-between items-center mb-2">
                   <label className="block text-xs uppercase font-medium text-zinc-300">
@@ -533,7 +664,7 @@ export default function UploadClient({ slug }: { slug: string }) {
 
               <button
                 type="submit"
-                disabled={uploading || selectedFiles.length === 0}
+                disabled={uploading || selectedFiles.length === 0 || !guestName.trim()}
                 className="w-full bg-[#FF6600] hover:bg-[#E65C00] text-white font-semibold py-3.5 rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-[#FF6600]/25 text-sm"
               >
                 {uploading ? (
@@ -550,9 +681,11 @@ export default function UploadClient({ slug }: { slug: string }) {
         </main>
       )}
 
-      <footer className="relative z-10 text-center py-5 text-xs text-zinc-600 border-t border-zinc-900 bg-black/60">
-        FotCabine • Plataforma de Eventos
-      </footer>
+      {!embutido && (
+        <footer className="relative z-10 text-center py-5 text-xs text-zinc-600 border-t border-zinc-900 bg-black/60">
+          FotCabine • Plataforma de Eventos
+        </footer>
+      )}
     </div>
   );
 }

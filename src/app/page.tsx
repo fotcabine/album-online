@@ -3,6 +3,15 @@ import { headers } from 'next/headers';
 import Image from 'next/image';
 import SeloDesafio from '@/components/SeloDesafio';
 import ProvaSocialPopup from '@/components/ProvaSocialPopup';
+import ContagemRegressiva from '@/components/ContagemRegressiva';
+import TesteGratisForm from '@/components/TesteGratisForm';
+import { antesDoLancamento } from '@/lib/lancamento';
+
+// Antes do lançamento (29/12/2026 às 18h30), a vitrine de venda fica
+// fechada com contagem regressiva (pedido de Felipe em 28/12/2026);
+// depois, abre automaticamente. ?previa=1 mostra a vitrine aberta antes,
+// para conferência interna. albumonline, /e/[slug], contratante e
+// painel nunca são bloqueados.
 
 // A página de vendas vive em allmoments.fotcabine.com.br.
 // Em albumonline.fotcabine.com.br (endereço original, onde fica a ADM),
@@ -22,6 +31,15 @@ export async function generateMetadata(): Promise<Metadata> {
       description:
         'Acesso ao álbum do seu evento pelo link exclusivo enviado pela Fot Cabine. Área de gestão restrita.',
       robots: { index: false, follow: false },
+    };
+  }
+  if (antesDoLancamento()) {
+    return {
+      metadataBase: new URL('https://allmoments.fotcabine.com.br'),
+      title: 'ALL MOMENTS • Vem novidade aí! — Fot Cabine',
+      description:
+        'Uma rede social na sua festa... Lançamento amanhã, 18h30, no @fotcabine.',
+      alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
     };
   }
   return {
@@ -228,9 +246,17 @@ function AcessoPage() {
   );
 }
 
-export default async function RootPage() {
+export default async function RootPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   if (await isAlbumOnlineHost()) {
     return <AcessoPage />;
+  }
+  const previa = (await searchParams).previa === '1';
+  if (antesDoLancamento() && !previa) {
+    return <ContagemRegressiva />;
   }
   return <VitrinePage />;
 }
@@ -250,6 +276,7 @@ function VitrinePage() {
           />
           <nav className="hidden md:flex items-center gap-6 text-sm text-zinc-300">
             <a href="#como-funciona" className="hover:text-[#FF6600]">Como funciona</a>
+            <a href="#teste-gratis" className="hover:text-[#FF6600]">Teste grátis</a>
             <a href="#valores" className="hover:text-[#FF6600]">Valores</a>
             <a href="#duvidas" className="hover:text-[#FF6600]">Dúvidas</a>
             <a href="https://fotcabine.com.br" className="hover:text-[#FF6600]">fotcabine.com.br</a>
@@ -422,6 +449,36 @@ function VitrinePage() {
           </div>
         </section>
 
+        {/* Teste grátis de 24 horas */}
+        <section id="teste-gratis" className="px-6 py-14 bg-black border-y-4 border-[#FF6600]">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+            <div>
+              <p className="inline-block bg-[#FF6600] text-black text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full">
+                Teste grátis por 24 horas
+              </p>
+              <h2 className="mt-5 text-3xl md:text-5xl font-black leading-tight">
+                Quer ver funcionando <span className="text-[#FF6600]">antes de fechar?</span>
+              </h2>
+              <p className="mt-4 text-zinc-300 leading-relaxed">
+                Abra um teste agora e viva a experiência completa do plano Interativo:
+                a rede social da sua festa, com feed, comentários e curtidas de verdade.
+              </p>
+              <ul className="mt-5 space-y-2 text-zinc-200">
+                <li>✓ Até <strong>15 fotos</strong> postadas pelos convidados</li>
+                <li>✓ <strong>3 Desafios Surpresa</strong> 🎯 durante o teste</li>
+                <li>✓ Comentários e curtidas liberados para todo mundo</li>
+                <li>✓ Álbum de recados em PDF com marca d&apos;água Fot Cabine</li>
+                <li>✓ Acesso aberto por <strong>24 horas</strong> após a criação</li>
+              </ul>
+              <p className="mt-4 text-sm text-zinc-500 leading-relaxed">
+                No seu evento de verdade, sem limite de fotos, sem marca d&apos;água e com a
+                galeria online por 90 dias.
+              </p>
+            </div>
+            <TesteGratisForm />
+          </div>
+        </section>
+
         {/* Valores */}
         <section id="valores" className="px-6 py-14 bg-zinc-900/50 border-y border-zinc-900">
           <div className="max-w-6xl mx-auto">
@@ -537,8 +594,9 @@ function VitrinePage() {
               target="_blank"
               rel="noopener noreferrer"
               className="text-zinc-300 hover:text-[#FF6600]"
+              aria-label="Abrir o Instagram da Fot Cabine (@fotcabine) em nova aba"
             >
-              @fotcabine
+              📸 Instagram: @fotcabine
             </a>
             <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-zinc-300 hover:text-[#FF6600]">
               WhatsApp (21) 99280-1818
