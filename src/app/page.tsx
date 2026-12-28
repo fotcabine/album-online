@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL('https://allmoments.fotcabine.com.br'),
     title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
     description:
-      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. Avulso R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Região dos Lagos.',
+      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. Avulso R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Atendimento online para todo o Brasil.',
     alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
   };
 }
@@ -68,8 +68,8 @@ const beneficios = [
     texto: 'O fotógrafo registra o oficial. Os convidados registram o abraço na mesa, a risada na pista, o momento que ninguém viu.',
   },
   {
-    titulo: 'Galeria online por 30 dias',
-    texto: 'Depois do evento, a galeria fica no ar por 30 dias para você baixar todas as fotos com calma.',
+    titulo: 'Galeria online por 90 dias',
+    texto: 'Depois do evento, a galeria fica no ar por 90 dias para você baixar todas as fotos com calma.',
   },
   {
     titulo: 'Download de todas as fotos',
@@ -80,8 +80,8 @@ const beneficios = [
     texto: 'Arte dos cards de mesa com nome e data do seu evento, em PDF pronto para imprimir.',
   },
   {
-    titulo: 'Desde 2014 na Região dos Lagos',
-    texto: 'Serviço da Fot Cabine, empresa da Família Teixeira, presente em casamentos, 15 anos, formaturas e confraternizações.',
+    titulo: 'Desde 2014, para todo o Brasil',
+    texto: 'Serviço da Fot Cabine, empresa da Família Teixeira, administrado a distância: funciona em casamentos, 15 anos, formaturas e confraternizações em qualquer cidade.',
   },
 ];
 
@@ -94,7 +94,7 @@ const faq = [
   {
     pergunta: 'Como recebo as fotos depois da festa?',
     resposta:
-      'Você recebe um link exclusivo do seu evento com todas as fotos enviadas pelos convidados. A galeria fica online por 30 dias após o evento e você pode baixar todas as fotos nesse período.',
+      'Você recebe um link exclusivo do seu evento com todas as fotos enviadas pelos convidados. A galeria fica online por 90 dias após o evento e você pode baixar todas as fotos nesse período.',
   },
   {
     pergunta: 'Para quais eventos serve o ALL MOMENTS?',
@@ -109,7 +109,7 @@ const faq = [
   {
     pergunta: 'Vocês atendem em quais cidades?',
     resposta:
-      'Nosso foco é a Região dos Lagos: Macaé, Rio das Ostras, Cabo Frio, Saquarema e cidades entre elas. Chame no WhatsApp e conte onde será a sua festa.',
+      'Em todas! O ALL MOMENTS é administrado a distância, sem barreira geográfica: você recebe o link e os cards do seu evento e usa em qualquer cidade do Brasil.',
   },
 ];
 
@@ -234,8 +234,7 @@ function VitrinePage() {
                 </a>
               </div>
               <p className="mt-6 text-sm text-zinc-500">
-                Desde 2014 • Família Teixeira • Região dos Lagos — Macaé, Rio das Ostras,
-                Cabo Frio e Saquarema
+                Desde 2014 • Família Teixeira • Atendimento online para todo o Brasil
               </p>
             </div>
             <div className="mx-auto w-full max-w-sm">
@@ -315,7 +314,7 @@ function VitrinePage() {
                   <li>✓ Link exclusivo do seu evento</li>
                   <li>✓ QR Code para os convidados enviarem fotos sem baixar app</li>
                   <li>✓ Cards personalizados em PDF inclusos</li>
-                  <li>✓ Galeria online por 30 dias após o evento</li>
+                  <li>✓ Galeria online por 90 dias após o evento</li>
                   <li>✓ Download de todas as fotos</li>
                 </ul>
                 <a
@@ -408,7 +407,7 @@ function VitrinePage() {
           />
           <div className="text-center md:text-left space-y-1">
             <p>ALL MOMENTS é um serviço da Fot Cabine • Desde 2014 • Família Teixeira</p>
-            <p>Região dos Lagos: Macaé, Rio das Ostras, Cabo Frio e Saquarema</p>
+            <p>Atendimento online para todo o Brasil — sem barreira geográfica</p>
             <p>Já tem um evento? O acesso às fotos é pelo link exclusivo enviado para o seu evento.</p>
           </div>
           <div className="flex flex-col items-center md:items-end gap-1">
