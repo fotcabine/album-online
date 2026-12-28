@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
@@ -233,6 +233,18 @@ export default function SecretAdminPage() {
     } catch (err: any) {
       alert('Erro ao eliminar foto: ' + err.message);
     }
+  };
+
+
+  const handleHostLink = async (evt: any) => {
+    let token = evt.host_token;
+    if (!token) {
+      token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+      const { error } = await supabase.from('events').update({ host_token: token }).eq('id', evt.id);
+      if (error) { alert('Não foi possível gerar o link da contratante. A migração do banco já foi aplicada?'); return; }
+      setEvents((prev) => prev.map((e) => e.id === evt.id ? { ...e, host_token: token } : e));
+    }
+    copyToClipboard(`https://albumonline.fotcabine.com.br/e/${evt.slug}/anfitriao?token=${token}`);
   };
 
   const openQrModal = async (eventObj: any) => {
@@ -625,6 +637,19 @@ export default function SecretAdminPage() {
                           /e/{evt.slug} <ExternalLink size={12} />
                         </a>
                       </div>
+                    </div>
+
+
+                    <div className="flex items-center justify-between text-xs bg-black/60 p-2.5 rounded-xl border border-zinc-800">
+                      <span className="text-zinc-400">Link da Contratante:</span>
+                      <button
+                        onClick={() => handleHostLink(evt)}
+                        className="text-[#FF6600] hover:text-[#E65C00] flex items-center gap-1 font-semibold cursor-pointer"
+                        title="Gerar e copiar link exclusivo da contratante (fotos, mensagens, comentários, moderação e download)"
+                      >
+                        {copiedUrl?.includes('/anfitriao') ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                        {evt.host_token ? 'Copiar link' : 'Gerar e copiar'}
+                      </button>
                     </div>
 
                     <div className="flex items-center justify-between text-xs bg-black/60 p-2.5 rounded-xl border border-zinc-800">
