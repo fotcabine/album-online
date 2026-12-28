@@ -14,7 +14,6 @@
 // No teste grátis, cada card sai com marca d'água discreta.
 
 import QRCode from 'qrcode';
-import { DESAFIOS, type TipoEvento } from './desafios';
 import { carregarImagemNavegador, type ImageLoader, type LoadedImage } from './albumRecados';
 
 export type ModeloCard =
@@ -37,25 +36,32 @@ export const MODELOS_CARDS: { id: ModeloCard; nome: string; descricao: string; f
   { id: 'preto-laranja', nome: 'Preto e Laranja', descricao: 'Identidade Fot Cabine', frase: 'Aponte a câmera e entre na rede social da festa!' },
 ];
 
-// Cards de DESAFIO imprimíveis (referência delicada enviada por Felipe
-// em 28/12/2026 às 16:28; arte e frases próprias, sem copiar a referência).
-export type TipoDesafioCard = 'casamento' | 'quinze-anos' | 'aniversario' | 'formatura' | 'corporativo';
-// Checklist: seleção dos desafios JÁ definidos no app (src/lib/desafios.ts,
-// lista aprovada por Felipe) — nenhuma lista nova é criada aqui.
-const TIPO_NO_APP: Record<TipoDesafioCard, TipoEvento> = {
-  casamento: 'casamento', 'quinze-anos': '15anos', aniversario: 'aniversario',
-  formatura: 'formatura', corporativo: 'corporativo',
-};
-export function momentosDoCard(tipo: TipoDesafioCard): string[] {
-  const lista = DESAFIOS[TIPO_NO_APP[tipo]];
-  return [0, 1, 3, 4, 6, 8, 10, 12].map((i) => lista[i]).filter(Boolean);
+// Cards PASSO A PASSO imprimíveis (correção de Felipe em 28/12/2026
+// às 16:34): card de mesa NÃO tem desafio — só ensina a acessar,
+// postar, comentar e curtir. Desafios Surpresa vivem só dentro do app.
+// Temas visuais delicados por tipo de evento permanecem.
+export type TipoPassoCard = 'casamento' | 'quinze-anos' | 'aniversario' | 'formatura' | 'corporativo';
+
+export interface PassoCard { titulo: string; texto: string }
+
+// Passo 4 conforme o plano: Digital não promete comentar/curtir.
+export function passosDoCard(interativo: boolean): PassoCard[] {
+  return [
+    { titulo: 'Aponte a câmera', texto: 'para o QR Code desta mesa' },
+    { titulo: 'Coloque seu nome', texto: 'é rapidinho, uma vez só' },
+    { titulo: 'Envie suas fotos', texto: 'direto do celular, sem baixar app' },
+    interativo
+      ? { titulo: 'Comente e curta', texto: 'as fotos dos outros convidados' }
+      : { titulo: 'Veja o álbum', texto: 'acompanhe as fotos da festa' },
+  ];
 }
-export const MODELOS_DESAFIO: { id: TipoDesafioCard; nome: string; titulo: string; subtitulo: string }[] = [
-  { id:'casamento', nome:'Casamento', titulo:'Caça aos Momentos', subtitulo:'Use a câmera sem medo e guarde o amor em cada clique' },
-  { id:'quinze-anos', nome:'15 Anos', titulo:'Missão Debutante', subtitulo:'Entre no feed e capture a noite dos sonhos' },
-  { id:'aniversario', nome:'Aniversário', titulo:'Desafio da Festa', subtitulo:'Você é o fotógrafo oficial: capture tudo!' },
-  { id:'formatura', nome:'Formatura', titulo:'Missão Conquista', subtitulo:'Essa vitória merece todos os olhares' },
-  { id:'corporativo', nome:'Corporativo', titulo:'Desafio do Encontro', subtitulo:'Registre os bastidores e os bons momentos' },
+
+export const MODELOS_PASSO_A_PASSO: { id: TipoPassoCard; nome: string; titulo: string; subtitulo: string }[] = [
+  { id:'casamento', nome:'Casamento', titulo:'Como Participar', subtitulo:'Suas fotos fazem parte da nossa história' },
+  { id:'quinze-anos', nome:'15 Anos', titulo:'Como Participar', subtitulo:'Entre no álbum da debutante' },
+  { id:'aniversario', nome:'Aniversário', titulo:'Como Participar', subtitulo:'Ajude a guardar cada momento da festa' },
+  { id:'formatura', nome:'Formatura', titulo:'Como Participar', subtitulo:'Registre essa conquista com a gente' },
+  { id:'corporativo', nome:'Corporativo', titulo:'Como Participar', subtitulo:'Compartilhe os registros do encontro' },
 ];
 
 export interface CardsMesasOpts {
@@ -66,11 +72,13 @@ export interface CardsMesasOpts {
   fotoFundoUrl?: string | null;
   logoUrl?: string;
   marcaDagua?: boolean;
-  tipoDesafio?: TipoDesafioCard;
-  /** PDF só com cards de desafio (sem a frente QR). */
-  somenteDesafios?: boolean;
-  /** Frente = card QR escolhido; verso = card de desafio (duplex). */
-  frenteVersoDesafios?: boolean;
+  tipoPasso?: TipoPassoCard;
+  /** Plano Interativo/Combo: passo 4 é comentar e curtir. Digital: ver o álbum. */
+  interativo?: boolean;
+  /** PDF só com cards passo a passo (sem a frente QR). */
+  somentePassoAPasso?: boolean;
+  /** Frente = card QR escolhido; verso = card passo a passo (duplex). */
+  frenteVersoPassoAPasso?: boolean;
   carregarImagem?: ImageLoader;
 }
 
@@ -137,6 +145,10 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
   const instrucao =
     MODELOS_CARDS.find((m) => m.id === (opts.modelo || 'claro-elegante'))?.frase ||
     'Aponte a câmera e entre na rede social da festa!';
+  const interativo = opts.interativo !== false;
+  const linhaSocial = interativo
+    ? 'Sem baixar app • comente e curta as fotos'
+    : 'Sem baixar app • envie e veja as fotos';
 
   const opacidade = (valor: number) => {
     const g = pdf as unknown as {
@@ -247,7 +259,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setTextColor(...CINZA);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.3);
-    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 118, {
+    pdf.text(linhaSocial, x + cardW / 2, y + 118, {
       align: 'center',
     });
 
@@ -356,7 +368,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setTextColor(120, 110, 95);
     pdf.setFontSize(7);
     pdf.text('Aponte a câmera para o QR Code', x + cardW / 2, y + 112, { align: 'center' });
-    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 117.5, { align: 'center' });
+    pdf.text(linhaSocial, x + cardW / 2, y + 117.5, { align: 'center' });
     rodapeIniciais(x, y, OURO);
     faixaLogo(x, y);
   };
@@ -404,7 +416,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(6.9);
     pdf.setTextColor(130, 118, 100);
-    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 126, { align: 'center' });
+    pdf.text(linhaSocial, x + cardW / 2, y + 126, { align: 'center' });
     faixaLogo(x, y);
   };
 
@@ -445,7 +457,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setTextColor(138, 126, 106);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(6.8);
-    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 126, { align: 'center' });
+    pdf.text(linhaSocial, x + cardW / 2, y + 126, { align: 'center' });
     faixaLogo(x, y);
   };
 
@@ -558,7 +570,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setTextColor(...t.suave);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.2);
-    pdf.text('Sem baixar app • comente e curta as fotos', x + cardW / 2, y + 122.5, { align: 'center' });
+    pdf.text(linhaSocial, x + cardW / 2, y + 122.5, { align: 'center' });
     rodapeIniciais(x, y, t.suave);
     faixaLogo(x, y);
   };
@@ -597,18 +609,12 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.line(origemX + cardW, origemY + cardH - 4, origemX + cardW, origemY + cardH + 4);
   };
 
-  const TEMAS_DESAFIO: Record<TipoDesafioCard, { fundo: Cor; texto: Cor; destaque: Cor; suave: Cor; petalas: Cor[] }> = {
+  const TEMAS_PASSO: Record<TipoPassoCard, { fundo: Cor; texto: Cor; destaque: Cor; suave: Cor; petalas: Cor[] }> = {
     casamento: { fundo:[253,248,243], texto:[92,58,64], destaque:[178,110,118], suave:[150,116,122], petalas:[[246,205,214],[240,184,196],[250,225,220]] },
     'quinze-anos': { fundo:[253,245,245], texto:[110,66,78], destaque:[190,132,140], suave:[164,116,126], petalas:[[248,205,218],[242,184,205],[252,228,232]] },
     aniversario: { fundo:[253,250,242], texto:[84,70,52], destaque:[196,138,92], suave:[140,122,98], petalas:[[248,216,180],[240,196,205],[220,232,205]] },
     formatura: { fundo:[252,249,241], texto:[34,44,68], destaque:[176,141,87], suave:[128,116,92], petalas:[[238,222,190],[226,210,170],[248,240,220]] },
     corporativo: { fundo:[251,250,246], texto:[34,48,72], destaque:[122,108,78], suave:[104,112,126], petalas:[[214,222,232],[200,212,226],[232,236,240]] },
-  };
-  const coracao = (cx:number, cy:number, r:number, cor:Cor) => {
-    pdf.setFillColor(...cor);
-    pdf.circle(cx-r*0.45, cy-r*0.25, r*0.55, 'F');
-    pdf.circle(cx+r*0.45, cy-r*0.25, r*0.55, 'F');
-    pdf.triangle(cx-r*0.95, cy, cx+r*0.95, cy, cx, cy+r*1.15, 'F');
   };
   const floresCanto = (x:number, y:number, petalas:Cor[], espelhar=false) => {
     const rnd=(i:number,max:number)=>(((i*53+29)%97)/97)*max;
@@ -619,38 +625,44 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
       if(i%3===0){ pdf.setFillColor(196,214,188); pdf.circle(espelhar? x+cardW-dx-3 : x+dx+3, y+dy+3, 1.6, 'F'); }
     }
   };
-  const desenharDesafio = (x:number, y:number) => {
-    const modelo = MODELOS_DESAFIO.find(m=>m.id===(opts.tipoDesafio||'casamento'))!;
-    const t = TEMAS_DESAFIO[modelo.id];
+  const desenharPassoAPasso = (x:number, y:number) => {
+    const modelo = MODELOS_PASSO_A_PASSO.find(m=>m.id===(opts.tipoPasso||'casamento'))!;
+    const t = TEMAS_PASSO[modelo.id];
     pdf.setFillColor(...t.fundo); pdf.rect(x,y,cardW,cardH,'F');
     floresCanto(x,y,t.petalas); floresCanto(x,y,t.petalas,true);
     pdf.setDrawColor(...t.destaque); pdf.setLineWidth(0.3);
     pdf.rect(x+3.2,y+3.2,cardW-6.4,cardH-6.4,'S');
     pdf.setLineWidth(0.15); pdf.rect(x+4.8,y+4.8,cardW-9.6,cardH-9.6,'S');
     pdf.setTextColor(...t.destaque); pdf.setFont('times','bold'); pdf.setFontSize(7);
-    pdf.text('D E S A F I O   A L L   M O M E N T S', x+cardW/2, y+13, {align:'center'});
+    pdf.text('P A S S O   A   P A S S O', x+cardW/2, y+13, {align:'center'});
     pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(17);
     pdf.text(modelo.titulo, x+cardW/2, y+22, {align:'center'});
     divisor(x+cardW/2, y+26, t.destaque);
     pdf.setFont('times','italic'); pdf.setFontSize(8.6); pdf.setTextColor(...t.suave);
     pdf.text(pdf.splitTextToSize(modelo.subtitulo, cardW-24), x+cardW/2, y+31, {align:'center', lineHeightFactor:1.15});
     pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(10);
-    pdf.text(pdf.splitTextToSize(titulo, cardW-18).slice(0,1), x+cardW/2, y+41, {align:'center'});
-    let cy=y+49;
-    pdf.setFont('times','normal'); pdf.setFontSize(9.3);
-    for(const momento of momentosDoCard(modelo.id)){
-      coracao(x+14, cy-1.2, 1.7, t.destaque);
-      pdf.setTextColor(...t.texto);
-      const linhasMomento = pdf.splitTextToSize(momento, cardW-38);
-      pdf.text(linhasMomento, x+19, cy, {lineHeightFactor:1.05});
-      cy += linhasMomento.length > 1 ? 9.5 : 6.8;
+    pdf.text(pdf.splitTextToSize(titulo, cardW-18).slice(0,1), x+cardW/2, y+40, {align:'center'});
+
+    // Passos numerados: acessar, nome, postar e (se Interativo) comentar/curtir.
+    let cy = y + 50;
+    for (const [i, passo] of passosDoCard(interativo).entries()) {
+      pdf.setFillColor(...t.destaque);
+      pdf.circle(x + 16, cy - 1.6, 4.6, 'F');
+      pdf.setTextColor(...BRANCO); pdf.setFont('helvetica','bold'); pdf.setFontSize(10);
+      pdf.text(String(i + 1), x + 16, cy + 0.6, { align: 'center' });
+      pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(11.5);
+      pdf.text(passo.titulo, x + 25, cy);
+      pdf.setTextColor(...t.suave); pdf.setFont('times','italic'); pdf.setFontSize(9);
+      pdf.text(passo.texto, x + 25, cy + 5);
+      cy += 13.5;
     }
+
     marcaDagua(x,y,t.destaque);
     pdf.setTextColor(...t.suave); pdf.setFont('helvetica','normal'); pdf.setFontSize(7.2);
-    pdf.text('Fotografou? Aponte a câmera e envie:', x+cardW/2, y+108.5, {align:'center'});
-    placaQr(x+cardW/2, y+110.5, 15, t.destaque);
+    pdf.text('Comece por aqui — aponte a câmera:', x+cardW/2, y+104, {align:'center'});
+    placaQr(x+cardW/2, y+108, 17, t.destaque);
     pdf.setTextColor(...t.suave); pdf.setFont('times','normal'); pdf.setFontSize(7.5);
-    pdf.text((titulo.includes('&') ? monograma() + (data ? '  •  ' + data : '') : data), x+cardW/2, y+129.5, {align:'center'});
+    pdf.text((titulo.includes('&') ? monograma() + (data ? '  •  ' + data : '') : data), x+cardW/2, y+130.5, {align:'center'});
     faixaLogo(x,y);
   };
 
@@ -661,20 +673,20 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     desenhar(xs[0], origemY+cardH); desenhar(xs[1], origemY+cardH);
     marcasCorte();
   };
-  if (opts.somenteDesafios) {
-    pagina(desenharDesafio);
+  if (opts.somentePassoAPasso) {
+    pagina(desenharPassoAPasso);
   } else {
     pagina(desenharCard);
-    if (opts.frenteVersoDesafios) {
+    if (opts.frenteVersoPassoAPasso) {
       pdf.addPage();
       // Verso espelhado na horizontal: duplex virando na borda longa.
-      pagina(desenharDesafio, true);
+      pagina(desenharPassoAPasso, true);
     }
   }
 
   return pdf.output('blob');
 }
 
-export async function gerarCardsDesafioPdf(opts: CardsMesasOpts): Promise<Blob> {
-  return gerarCardsMesasPdf({ ...opts, somenteDesafios: !opts.frenteVersoDesafios });
+export async function gerarCardsPassoAPassoPdf(opts: CardsMesasOpts): Promise<Blob> {
+  return gerarCardsMesasPdf({ ...opts, somentePassoAPasso: !opts.frenteVersoPassoAPasso });
 }
