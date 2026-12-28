@@ -21,10 +21,10 @@ import {
   Download
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { PLANOS, planoDoEvento, rotuloPlano, type PlanoEvento } from '@/lib/planos';
+import { PLANOS, planoDoEvento, rotuloPlano, temRecursosInterativos, type PlanoEvento } from '@/lib/planos';
 import { formatarWhatsapp, textoContatoTeste } from '@/lib/teste';
-import { gerarCardsMesasPdf } from '@/lib/cardsMesas';
-import SeletorModeloCards, { lerModeloCard } from '@/components/SeletorModeloCards';
+import { gerarCardsPassoAPassoPdf, gerarCardsMesasPdf } from '@/lib/cardsMesas';
+import SeletorModeloCards, { SeletorPassoCards, lerModeloCard, lerTipoPasso } from '@/components/SeletorModeloCards';
 import jsPDF from 'jspdf';
 
 export default function SecretAdminPage() {
@@ -302,7 +302,7 @@ export default function SecretAdminPage() {
 
   const openQrModal = async (eventObj: any) => {
     setActiveEventData(eventObj);
-    const uploadUrl = `https://albumonline.fotcabine.com.br/e/${eventObj.slug}/upload`;
+    const uploadUrl = `https://albumonline.fotcabine.com.br/e/${eventObj.slug}?enviar=1`;
     setQrModalUrl(uploadUrl);
     try {
       const qrData = await QRCode.toDataURL(uploadUrl, {
@@ -451,11 +451,12 @@ export default function SecretAdminPage() {
       const blob = await gerarCardsMesasPdf({
         titulo: evt.title,
         dataEvento: evt.event_date,
-        albumUrl: `https://albumonline.fotcabine.com.br/e/${evt.slug}`,
+        albumUrl: `https://albumonline.fotcabine.com.br/e/${evt.slug}?enviar=1`,
         fotoFundoUrl: evt.bg_image_url || null,
         logoUrl: '/logo-fotcabine-transparente.png',
         marcaDagua: evt.is_demo === true,
         modelo: lerModeloCard(evt.slug),
+        interativo: temRecursosInterativos(evt),
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -470,6 +471,28 @@ export default function SecretAdminPage() {
     } finally {
       setGeneratingCardsId(null);
     }
+  };
+
+  const handleDownloadPassoAPasso = async (evt: any, frenteVerso: boolean) => {
+    setGeneratingCardsId(`${evt.id}-passo`);
+    try {
+      const blob = await gerarCardsPassoAPassoPdf({
+        titulo: evt.title, dataEvento: evt.event_date,
+        albumUrl: `https://albumonline.fotcabine.com.br/e/${evt.slug}?enviar=1`,
+        fotoFundoUrl: evt.bg_image_url || null,
+        logoUrl: '/logo-fotcabine-transparente.png',
+        marcaDagua: evt.is_demo === true,
+        modelo: lerModeloCard(evt.slug), tipoPasso: lerTipoPasso(evt.slug),
+        interativo: temRecursosInterativos(evt),
+        frenteVersoPassoAPasso: frenteVerso,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = `all-moments-${evt.slug}-cards-passo-a-passo.pdf`;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) { alert('Erro ao gerar os cards passo a passo: ' + (err?.message || 'tente novamente')); }
+    finally { setGeneratingCardsId(null); }
   };
 
   const copyToClipboard = (url: string) => {
@@ -739,7 +762,7 @@ export default function SecretAdminPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {events.map((evt) => {
               const albumUrl = `https://albumonline.fotcabine.com.br/e/${evt.slug}`;
-              const uploadUrl = `https://albumonline.fotcabine.com.br/e/${evt.slug}/upload`;
+              const uploadUrl = `https://albumonline.fotcabine.com.br/e/${evt.slug}?enviar=1`;
               const photoCount = evt.photos?.[0]?.count ?? 0;
 
               return (
@@ -827,6 +850,19 @@ export default function SecretAdminPage() {
                         ? 'Criando cards...'
                         : `Baixar cards das mesas (PDF)${evt.is_demo ? ' • teste com marca d’água' : ''}`}
                     </button>
+
+                    <SeletorPassoCards chaveEvento={evt.slug} titulo={evt.title} compacto interativo={temRecursosInterativos(evt)} />
+                    <div className="grid grid-cols-2 gap-2">
+                      <button onClick={() => handleDownloadPassoAPasso(evt, false)} disabled={generatingCardsId === `${evt.id}-passo`}
+                        className="text-xs font-semibold py-2.5 px-2 rounded-xl border border-[#FF6600] hover:bg-[#FF6600]/10 text-white transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                        {generatingCardsId === `${evt.id}-passo` ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
+                        Cards passo a passo
+                      </button>
+                      <button onClick={() => handleDownloadPassoAPasso(evt, true)} disabled={generatingCardsId === `${evt.id}-passo`}
+                        className="text-xs font-semibold py-2.5 px-2 rounded-xl border border-zinc-700 hover:border-[#FF6600] text-zinc-200 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                        Frente QR / verso passo a passo
+                      </button>
+                    </div>
 
                     <div className="flex items-center justify-between text-xs bg-black/60 p-2.5 rounded-xl border border-zinc-800">
                       <span className="text-zinc-400">Álbum Oficial:</span>
