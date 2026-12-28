@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL('https://allmoments.fotcabine.com.br'),
     title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
     description:
-      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. Avulso R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Atendimento online para todo o Brasil.',
+      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. ALL MOMENTS Digital R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Atendimento online para todo o Brasil.',
     alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
   };
 }
@@ -305,7 +305,7 @@ function VitrinePage() {
             </p>
             <div className="mt-10 grid md:grid-cols-2 gap-6 max-w-4xl">
               <article className="bg-zinc-950 border border-zinc-800 rounded-3xl p-8 flex flex-col">
-                <h3 className="text-xl font-bold">ALL MOMENTS avulso</h3>
+                <h3 className="text-xl font-bold">ALL MOMENTS Digital</h3>
                 <p className="mt-4 text-5xl font-black">
                   R$ 67
                 </p>
@@ -323,7 +323,7 @@ function VitrinePage() {
                   rel="noopener noreferrer"
                   className="mt-8 text-center border border-[#FF6600] text-[#FF6600] hover:bg-[#FF6600] hover:text-black font-bold px-6 py-3 rounded-full"
                 >
-                  Quero o avulso
+                  Quero o Digital
                 </a>
               </article>
 
@@ -337,7 +337,7 @@ function VitrinePage() {
                 </p>
                 <p className="text-sm text-zinc-500">no combo com equipamento Fot Cabine</p>
                 <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
-                  <li>✓ Tudo do ALL MOMENTS avulso</li>
+                  <li>✓ Tudo do ALL MOMENTS Digital</li>
                   <li>✓ Até 40 cards 10x15 impressos e personalizados para o evento</li>
                   <li>✓ Cards espalhados nas mesas pela nossa equipe</li>
                   <li>✓ Válido fechando qualquer equipamento do nosso portfólio</li>
