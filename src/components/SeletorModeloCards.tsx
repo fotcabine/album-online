@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
-import { MODELOS_CARDS, type ModeloCard } from '@/lib/cardsMesas';
+import { MODELOS_CARDS, MODELOS_DESAFIO, momentosDoCard, type ModeloCard, type TipoDesafioCard } from '@/lib/cardsMesas';
 
 interface Props {
   /** Identifica o evento para guardar a escolha neste aparelho. */
@@ -17,9 +17,9 @@ interface Props {
 }
 
 export function lerModeloCard(chaveEvento: string): ModeloCard {
-  if (typeof window === 'undefined') return 'preto-laranja';
+  if (typeof window === 'undefined') return 'claro-elegante';
   const salvo = window.localStorage.getItem(`allmoments-card-modelo-${chaveEvento}`);
-  return MODELOS_CARDS.some((m) => m.id === salvo) ? (salvo as ModeloCard) : 'preto-laranja';
+  return MODELOS_CARDS.some((m) => m.id === salvo) ? (salvo as ModeloCard) : 'claro-elegante';
 }
 
 function dataCurta(dataEvento?: string | null): string {
@@ -42,21 +42,29 @@ function Miniatura({ modelo, titulo, data, foto, qr }: {
   qr?: string;
 }) {
   const qrImg = qr ? (
-    <img src={qr} alt="" className="h-9 w-9 bg-white p-0.5" />
+    <img src={qr} alt="" className="h-12 w-12 bg-white p-0.5" />
   ) : (
-    <div className="flex h-9 w-9 items-center justify-center bg-white text-[8px] font-bold text-black">QR</div>
+    <div className="flex h-12 w-12 items-center justify-center bg-white text-[8px] font-bold text-black">QR</div>
   );
   const logo = (
     <img src="/logo-fotcabine-transparente.png" alt="" className="h-4 object-contain" />
+  );
+  // Assinatura discreta nos modelos de convite: selo preto mínimo.
+  const seloLogo = (
+    <div className="mt-auto flex justify-center pb-1">
+      <span className="flex rounded-[3px] bg-black px-1.5 py-0.5">
+        <img src="/logo-fotcabine-transparente.png" alt="" className="h-3 object-contain" />
+      </span>
+    </div>
   );
 
 
   const TEMAS_MINI: Partial<Record<ModeloCard, { fundo: string; texto: string; destaque: string; serif?: boolean; decoracao: string }>> = {
     'casamento-romantico': { fundo: '#FDF6F4', texto: '#5C3A40', destaque: '#BE7882', serif: true, decoracao: '✿ ✿ ✿' },
-    'quinze-anos-glam': { fundo: '#1A0C20', texto: '#FFF0F8', destaque: '#ECB45C', decoracao: '✦ ✦ ✦' },
-    'aniversario-divertido': { fundo: '#FFFCF5', texto: '#23233C', destaque: '#FF6600', decoracao: '● ■ ● ■ ●' },
-    'corporativo': { fundo: '#F8FAFC', texto: '#0F2340', destaque: '#1652A0', decoracao: '━━━' },
-    'formatura': { fundo: '#0E0E12', texto: '#FAF4E2', destaque: '#C9A24B', serif: true, decoracao: '🎓' },
+    'quinze-anos-glam': { fundo: '#FDF4F3', texto: '#6E424E', destaque: '#BE846E', serif: true, decoracao: '✦ ✦ ✦' },
+    'aniversario-divertido': { fundo: '#FDFaf2', texto: '#544634', destaque: '#C48A5C', serif: true, decoracao: '● ■ ● ■ ●' },
+    'corporativo': { fundo: '#FBFAF6', texto: '#223048', destaque: '#7A6C4E', serif: true, decoracao: '─ ─ ─' },
+    'formatura': { fundo: '#FCF9F1', texto: '#222C44', destaque: '#B08D57', serif: true, decoracao: '🎓' },
   };
   const tema = TEMAS_MINI[modelo];
   if (tema) {
@@ -64,14 +72,14 @@ function Miniatura({ modelo, titulo, data, foto, qr }: {
     return (
       <div className="flex h-full flex-col items-center px-2 pt-2 text-center" style={{ background: tema.fundo }}>
         <p className="text-[7px] leading-none" style={{ color: tema.destaque }}>{tema.decoracao}</p>
-        <p className="mt-1 text-[5px] font-bold tracking-[0.2em]" style={{ color: tema.destaque }}>ALL MOMENTS</p>
+        <p className="mt-1 text-[5px] font-serif font-bold tracking-[0.2em]" style={{ color: tema.destaque }}>ALL MOMENTS</p>
         <p className={`line-clamp-2 text-[9px] font-bold leading-tight ${tema.serif ? 'font-serif' : ''}`} style={{ color: tema.texto }}>{titulo}</p>
         {data && <p className="text-[6px]" style={{ color: tema.destaque }}>{data}</p>}
-        {foto && <img src={foto} alt="" className="mt-1 h-6 w-full object-cover" />}
-        <p className="mt-1 line-clamp-2 px-0.5 text-[6px] font-bold leading-tight" style={{ color: tema.texto }}>{frase}</p>
+        <p className="mt-0.5 font-serif text-[7px] italic" style={{ color: tema.destaque }}>{titulo.split(/\s*(?:&|e)\s*/i).slice(0,2).map(w=>w.charAt(0).toUpperCase()).join(' & ')}</p>
+        <p className="mt-0.5 line-clamp-2 px-0.5 font-serif text-[6px] italic leading-tight" style={{ color: tema.texto }}>{frase}</p>
         <div className="mt-1 rounded bg-white p-0.5">{qrImg}</div>
         <p className="mt-0.5 text-[5px]" style={{ color: tema.destaque }}>Sem baixar app</p>
-        <div className="-mx-2 mt-auto flex w-[calc(100%+1rem)] justify-center bg-black py-0.5">{logo}</div>
+        {seloLogo}
       </div>
     );
   }
@@ -80,42 +88,45 @@ function Miniatura({ modelo, titulo, data, foto, qr }: {
     return (
       <div className="flex h-full flex-col items-center bg-[#FAF7F0] px-2 pt-2 text-center">
         <div className="flex w-full flex-1 flex-col items-center border border-[#B08D57] px-1.5 pt-1.5">
-          {foto && <img src={foto} alt="" className="h-7 w-full object-cover" />}
+          <p className="font-serif text-[8px] italic text-[#B08D57]">{titulo.split(/\s*(?:&|e)\s*/i).slice(0,2).map(w=>w.charAt(0).toUpperCase()).join(' & ')}</p>
           <p className="mt-1 text-[5px] font-bold tracking-[0.2em] text-[#B08D57]">ALL MOMENTS</p>
           <p className="line-clamp-2 font-serif text-[9px] font-bold leading-tight text-[#23201C]">{titulo}</p>
           {data && <p className="font-serif text-[6px] italic text-[#B08D57]">{data}</p>}
           <div className="mt-1 border border-[#B08D57] bg-white p-0.5">{qrImg}</div>
         </div>
-        <div className="-mx-2 mt-1 flex w-[calc(100%+1rem)] justify-center bg-black py-0.5">{logo}</div>
+        {seloLogo}
       </div>
     );
   }
 
   if (modelo === 'foto-cheia') {
     return (
-      <div className="relative flex h-full flex-col items-center overflow-hidden bg-black px-2 pt-2 text-center">
-        {foto && <img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-        <div className="absolute inset-x-0 top-0 h-1/3 bg-black/50" />
-        <div className="absolute inset-x-0 bottom-0 h-6 bg-black/50" />
-        <p className="relative text-[5px] font-bold tracking-[0.2em] text-[#FF6600]">ALL MOMENTS</p>
-        <p className="relative line-clamp-2 text-[9px] font-bold leading-tight text-white">{titulo}</p>
-        {data && <p className="relative text-[6px] text-orange-200">{data}</p>}
-        <div className="relative mt-2 rounded-md bg-white px-2 py-1.5">{qrImg}</div>
-        <div className="relative mt-auto pb-1">{logo}</div>
+      <div className="flex h-full flex-col items-center bg-[#FCF9F3] px-2 pt-2 text-center">
+        <div className="flex w-full flex-1 flex-col items-center border border-[#B08D57] px-1.5 pt-1.5">
+          {foto ? (
+            <img src={foto} alt="" className="h-10 w-full border border-[#B08D57] object-cover" />
+          ) : (
+            <div className="h-10 w-full border border-[#B08D57] bg-[#F3ECE0]" />
+          )}
+          <p className="mt-1 font-serif text-[5px] font-bold tracking-[0.2em] text-[#B08D57]">ALL MOMENTS</p>
+          <p className="line-clamp-2 font-serif text-[9px] font-bold leading-tight text-[#3A342A]">{titulo}</p>
+          {data && <p className="font-serif text-[6px] italic text-[#8A7452]">{data}</p>}
+          <div className="mt-1 border border-[#B08D57] bg-white p-0.5">{qrImg}</div>
+        </div>
+        {seloLogo}
       </div>
     );
   }
 
   if (modelo === 'minimalista') {
     return (
-      <div className="flex h-full flex-col bg-white px-2.5 pt-2.5 text-left">
-        <p className="text-[5px] font-bold tracking-[0.18em] text-zinc-500">ALL MOMENTS</p>
-        <div className="mt-1 h-0.5 w-4 bg-[#FF6600]" />
-        <p className="mt-1 line-clamp-3 text-[11px] font-bold leading-tight text-zinc-900">{titulo}</p>
+      <div className="flex h-full flex-col bg-[#FDFBF6] px-2.5 pt-2.5 text-left">
+        <p className="font-serif text-[5px] font-bold tracking-[0.18em] text-[#96805C]">ALL MOMENTS</p>
+        <div className="mt-1 h-px w-4 bg-[#B08D57]" />
+        <p className="mt-1 line-clamp-3 font-serif text-[11px] font-bold leading-tight text-[#342E26]">{titulo}</p>
         {data && <p className="text-[6px] text-zinc-500">{data}</p>}
-        {foto && <img src={foto} alt="" className="mt-1.5 h-6 w-full object-cover" />}
-        <div className="mt-1.5">{qrImg}</div>
-        <div className="-mx-2.5 mt-auto flex w-[calc(100%+1.25rem)] justify-center bg-black py-0.5">{logo}</div>
+        <div className="mt-1.5 flex justify-center">{qrImg}</div>
+        {seloLogo}
       </div>
     );
   }
@@ -123,7 +134,6 @@ function Miniatura({ modelo, titulo, data, foto, qr }: {
   return (
     <div className="flex h-full flex-col items-center bg-black text-center">
       <div className="relative h-9 w-full overflow-hidden bg-zinc-900">
-        {foto && <img src={foto} alt="" className="h-full w-full object-cover opacity-70" />}
         <div className="absolute inset-0 flex flex-col items-center justify-center px-1.5">
           <p className="text-[5px] font-bold tracking-[0.2em] text-[#FF6600]">ALL MOMENTS</p>
           <p className="line-clamp-1 text-[9px] font-bold leading-tight text-white">{titulo}</p>
@@ -150,7 +160,7 @@ export default function SeletorModeloCards({
   onChange,
   compacto,
 }: Props) {
-  const [interno, setInterno] = useState<ModeloCard>('preto-laranja');
+  const [interno, setInterno] = useState<ModeloCard>('claro-elegante');
   const modelo = valor ?? interno;
 
   useEffect(() => {
@@ -208,8 +218,73 @@ export default function SeletorModeloCards({
         })}
       </div>
       <p className="mt-1.5 text-[11px] text-zinc-500">
-        A arte é criada pelo sistema com seus dados — é só escolher o modelo.
+        Modelos de papelaria sem foto, QR em destaque — só o Foto em Moldura usa sua foto. A arte é criada pelo sistema com seus dados.
       </p>
+    </div>
+  );
+}
+
+export function lerTipoDesafio(chaveEvento: string): TipoDesafioCard {
+  if (typeof window === 'undefined') return 'casamento';
+  const salvo = window.localStorage.getItem(`allmoments-desafio-tipo-${chaveEvento}`);
+  return MODELOS_DESAFIO.some((m) => m.id === salvo) ? (salvo as TipoDesafioCard) : 'casamento';
+}
+
+const CORES_DESAFIO: Record<TipoDesafioCard, { fundo: string; texto: string; destaque: string }> = {
+  casamento: { fundo: '#FDF8F3', texto: '#5C3A40', destaque: '#B26E76' },
+  'quinze-anos': { fundo: '#FDF5F5', texto: '#6E424E', destaque: '#BE848C' },
+  aniversario: { fundo: '#FDFAF2', texto: '#544634', destaque: '#C48A5C' },
+  formatura: { fundo: '#FCF9F1', texto: '#222C44', destaque: '#B08D57' },
+  corporativo: { fundo: '#FBFAF6', texto: '#223048', destaque: '#7A6C4E' },
+};
+
+export function SeletorDesafioCards({ chaveEvento, titulo, qrUrl, valor, onChange, compacto }: {
+  chaveEvento: string; titulo: string; qrUrl?: string;
+  valor?: TipoDesafioCard; onChange?: (t: TipoDesafioCard) => void; compacto?: boolean;
+}) {
+  const [interno, setInterno] = useState<TipoDesafioCard>('casamento');
+  const tipo = valor ?? interno;
+  useEffect(() => { if (valor === undefined) setInterno(lerTipoDesafio(chaveEvento)); }, [chaveEvento, valor]);
+  const escolher = (t: TipoDesafioCard) => {
+    setInterno(t);
+    try { window.localStorage.setItem(`allmoments-desafio-tipo-${chaveEvento}`, t); } catch {}
+    onChange?.(t);
+  };
+  return (
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Card de desafio das mesas</p>
+      <div className="mt-2 grid grid-cols-5 gap-2">
+        {MODELOS_DESAFIO.map((m) => {
+          const ativo = tipo === m.id; const c = CORES_DESAFIO[m.id];
+          return (
+            <button key={m.id} type="button" onClick={() => escolher(m.id)} aria-pressed={ativo}
+              className={`overflow-hidden rounded-xl border-2 text-left transition cursor-pointer ${ativo ? 'border-[#FF6600]' : 'border-zinc-700 hover:border-zinc-500'}`}>
+              <div className="flex aspect-[100/148.5] flex-col items-center px-1.5 pt-2 text-center" style={{ background: c.fundo }}>
+                <p className="text-[6px]" style={{ color: c.destaque }}>✿ ✿ ✿</p>
+                <p className="font-serif text-[8px] font-bold leading-tight" style={{ color: c.texto }}>{m.titulo}</p>
+                <p className="mt-0.5 line-clamp-1 text-[6px] font-bold" style={{ color: c.texto }}>{titulo}</p>
+                <ul className="mt-1 space-y-0.5 text-left">
+                  {momentosDoCard(m.id).slice(0, 5).map((momento) => (
+                    <li key={momento} className="line-clamp-1 text-[5.5px] leading-tight" style={{ color: c.texto }}>
+                      <span style={{ color: c.destaque }}>♥ </span>{momento}
+                    </li>
+                  ))}
+                </ul>
+                {qrUrl ? <img src={qrUrl} alt="" className="mt-1.5 h-7 w-7 bg-white p-0.5" /> :
+                  <div className="mt-1.5 flex h-7 w-7 items-center justify-center bg-white text-[7px] font-bold text-black">QR</div>}
+                <span className="mt-auto flex rounded-[3px] bg-black px-1.5 py-0.5">
+                  <img src="/logo-fotcabine-transparente.png" alt="" className="h-2.5 object-contain" />
+                </span>
+              </div>
+              <span className="flex items-start gap-1 bg-zinc-900 px-2 py-1.5">
+                {ativo && <Check size={12} className="mt-0.5 shrink-0 text-[#FF6600]" />}
+                <span className="block text-[11px] font-bold leading-tight text-white">{m.nome}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!compacto && <p className="mt-1.5 text-[11px] text-zinc-500">Checklist delicado de momentos para fotografar, com QR Code do álbum.</p>}
     </div>
   );
 }

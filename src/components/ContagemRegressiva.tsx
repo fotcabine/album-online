@@ -92,7 +92,17 @@ export default function ContagemRegressiva() {
           </div>
 
           <p className="mt-10 text-lg font-bold text-zinc-100">
-            @fotcabine — amanhã, 18h30
+            📸 Instagram:{' '}
+            <a
+              href="https://www.instagram.com/fotcabine/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Abrir o Instagram da Fot Cabine (@fotcabine) em nova aba"
+              className="inline-block px-3 py-2 -mx-1 rounded-full text-[#FF6600] underline decoration-2 underline-offset-4 hover:bg-[#FF6600] hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6600] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 transition-colors"
+            >
+              @fotcabine
+            </a>{' '}
+            — amanhã, 18h30
           </p>
           <p className="mt-2 text-sm text-zinc-500">
             todos os momentos, reunidos para você.

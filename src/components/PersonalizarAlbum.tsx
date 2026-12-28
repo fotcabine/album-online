@@ -15,7 +15,8 @@ import {
   Save,
   Sparkles,
 } from 'lucide-react';
-import { gerarCardsMesasPdf } from '@/lib/cardsMesas';
+import { gerarCardsDesafioPdf, gerarCardsMesasPdf, type ModeloCard, type TipoDesafioCard } from '@/lib/cardsMesas';
+import SeletorModeloCards, { SeletorDesafioCards, lerModeloCard, lerTipoDesafio } from './SeletorModeloCards';
 import { ehEventoTeste } from '@/lib/teste';
 
 interface Props {
@@ -33,6 +34,10 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
   const [qr, setQr] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [gerandoCards, setGerandoCards] = useState(false);
+  const [modeloCard, setModeloCard] = useState<ModeloCard>('claro-elegante');
+  const [tipoDesafio, setTipoDesafio] = useState<TipoDesafioCard>('casamento');
+  const [frenteVerso, setFrenteVerso] = useState(false);
+  const [gerandoDesafio, setGerandoDesafio] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -47,6 +52,8 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
     setDataEvento(String(event?.event_date || '').slice(0, 10));
     setPreview(event?.bg_image_url || null);
   }, [event?.id, event?.title, event?.event_date, event?.bg_image_url]);
+
+  useEffect(() => { setModeloCard(lerModeloCard(slug)); setTipoDesafio(lerTipoDesafio(slug)); }, [slug]);
 
   useEffect(() => {
     QRCode.toDataURL(albumUrl, {
@@ -121,6 +128,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
         fotoFundoUrl: preview,
         logoUrl: '/logo-fotcabine-transparente.png',
         marcaDagua: ehEventoTeste(event),
+        modelo: modeloCard,
       });
       saveAs(blob, `all-moments-${slug}-cards-das-mesas.pdf`);
       setMensagem(
@@ -133,6 +141,23 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
     } finally {
       setGerandoCards(false);
     }
+  };
+
+  const baixarDesafio = async () => {
+    setGerandoDesafio(true); setErro(null);
+    try {
+      const blob = await gerarCardsDesafioPdf({
+        titulo: titulo || event?.title || 'Nosso evento', dataEvento, albumUrl,
+        fotoFundoUrl: preview, logoUrl: '/logo-fotcabine-transparente.png',
+        marcaDagua: ehEventoTeste(event), modelo: modeloCard, tipoDesafio,
+        frenteVersoDesafios: frenteVerso,
+      });
+      saveAs(blob, `all-moments-${slug}-cards-de-desafio.pdf`);
+      setMensagem(frenteVerso
+        ? 'PDF frente e verso gerado: página 1 card QR, página 2 desafios. Imprima duplex virando na borda longa.'
+        : 'Cards de desafio gerados: 4 por folha A4, prontos para imprimir e cortar.');
+    } catch { setErro('Não foi possível gerar os cards de desafio agora.'); }
+    finally { setGerandoDesafio(false); }
   };
 
   return (
@@ -260,6 +285,26 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
             </button>
           </div>
 
+          <div className="mt-5">
+            <SeletorModeloCards
+              chaveEvento={slug}
+              titulo={titulo || event?.title || 'Nosso evento'}
+              dataEvento={dataEvento}
+              fotoFundoUrl={preview}
+              qrUrl={qr}
+              valor={modeloCard}
+              onChange={setModeloCard}
+            />
+          </div>
+
+          <div className="mt-5">
+            <SeletorDesafioCards chaveEvento={slug} titulo={titulo || event?.title || 'Nosso evento'} qrUrl={qr} valor={tipoDesafio} onChange={setTipoDesafio} />
+            <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-zinc-300">
+              <input type="checkbox" checked={frenteVerso} onChange={(e) => setFrenteVerso(e.target.checked)} className="mt-0.5 accent-[#FF6600]" />
+              Frente QR / verso desafios no mesmo PDF (impressão duplex)
+            </label>
+          </div>
+
           <div className="mt-4 grid gap-2.5">
             <button
               type="button"
@@ -282,10 +327,15 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
               )}
               {gerandoCards ? 'Criando cards...' : 'Baixar cards das mesas (PDF)'}
             </button>
+            <button type="button" onClick={baixarDesafio} disabled={gerandoDesafio}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#FF6600] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#FF6600]/10 disabled:opacity-50">
+              {gerandoDesafio ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+              {gerandoDesafio ? 'Criando desafios...' : 'Baixar cards de desafio (PDF)'}
+            </button>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-zinc-500">
             PDF A4 com 4 cards 10x15 e marcas de corte. A arte usa sua foto, título,
-            data e QR Code no modelo preto e laranja da Fot Cabine.
+            data e QR Code no modelo escolhido acima.
             {ehEventoTeste(event) ? ' No teste, os cards levam marca d’água discreta.' : ''}
           </p>
         </aside>
