@@ -2,12 +2,13 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { candidatosDesafio } from '@/lib/desafios';
 import { temRecursosInterativos } from '@/lib/planos';
 import SeloDesafio from '@/components/SeloDesafio';
 import TesteEncerrado from '@/components/TesteEncerrado';
+import UploadClient from './upload/UploadClient';
+import { MENSAGEM_ANFITRIA_PADRAO } from '@/lib/mensagemAnfitria';
 import { ehEventoTeste, fotosReais, limiteFotosTeste, testeExpirado } from '@/lib/teste';
 import {
   Heart,
@@ -21,12 +22,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
-  Pencil
+  Pencil,
+  Images
 } from 'lucide-react';
 
 export default function AlbumClient({ slug }: { slug: string }) {
   const currentSlug = slug;
-  const router = useRouter();
 
   const [event, setEvent] = useState<any>(null);
   const [photos, setPhotos] = useState<any[]>([]);
@@ -49,6 +50,11 @@ export default function AlbumClient({ slug }: { slug: string }) {
   const [desafio, setDesafio] = useState<string | null>(null);
   // Volta do envio: destaca a última foto postada no topo do feed.
   const [fotoNova, setFotoNova] = useState(false);
+  // Página do evento (Felipe, 28/12/2026 às 16:49): foto, mensagem da
+  // contratante e abas "Enviar Fotos" / "Ver Galeria".
+  const [aba, setAba] = useState<'galeria' | 'enviar'>('galeria');
+  const [mensagemExpandida, setMensagemExpandida] = useState(false);
+  const [envioKey, setEnvioKey] = useState(0);
   const desafioTentadoRef = useRef(false);
 
   // Estados da Apresentação de Slides (Modo Telão)
@@ -84,10 +90,9 @@ export default function AlbumClient({ slug }: { slug: string }) {
           // usa o botão "Enviar novas fotos" (Felipe, 28/12/2026 16:34).
           const params = new URLSearchParams(window.location.search);
           if (params.get('enviar') === '1') {
-            if (!localStorage.getItem(`allmoments_qr_envio_${eventData.id}`)) {
-              router.replace(`/e/${currentSlug}/upload?origem=qr`);
-              return;
-            }
+            // Primeira vez: abre na aba Enviar Fotos. Depois do primeiro
+            // envio, o QR abre a galeria e o convidado usa a aba/botão.
+            if (!localStorage.getItem(`allmoments_qr_envio_${eventData.id}`)) setAba('enviar');
             window.history.replaceState(null, '', `/e/${currentSlug}`);
           }
           if (params.get('nova') === '1') {
@@ -116,7 +121,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
       } catch (err) {
         console.error('Erro na requisição inicial:', err);
       } finally {
-        if (!window.location.pathname.endsWith('/upload')) setLoading(false);
+        setLoading(false);
       }
     }
     loadData();
@@ -207,8 +212,11 @@ export default function AlbumClient({ slug }: { slug: string }) {
 
   const aceitarDesafio = () => {
     if (!event || !desafio) return;
-    try { sessionStorage.setItem(`desafio_pendente_${event.id}`, desafio); } catch { /* URL já carrega */ }
-    router.push(`/e/${currentSlug}/upload?desafio=${encodeURIComponent(desafio)}`);
+    try { sessionStorage.setItem(`desafio_pendente_${event.id}`, desafio); } catch { /* aba lê da sessão */ }
+    setDesafio(null);
+    setEnvioKey((k) => k + 1);
+    setAba('enviar');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const recusarDesafio = async () => {
@@ -350,6 +358,21 @@ export default function AlbumClient({ slug }: { slug: string }) {
     });
   };
 
+  const abrirEnviar = () => { setEnvioKey((k) => k + 1); setAba('enviar'); };
+  const concluirEnvio = async () => {
+    if (event?.id) {
+      const { data } = await supabase.from('photos').select('*')
+        .eq('event_id', event.id).order('created_at', { ascending: false });
+      if (data) setPhotos(data.filter((ph: any) => !ph.hidden));
+      const nomeSalvo = localStorage.getItem('allmoments_guest_name') || '';
+      if (nomeSalvo) { setGuestName(nomeSalvo); setNameDraft(nomeSalvo); }
+    }
+    setFotoNova(true);
+    setAba('galeria');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const mensagemAnfitria = (event?.host_message || '').trim() || MENSAGEM_ANFITRIA_PADRAO;
+
   if (loading) {
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
@@ -406,42 +429,75 @@ export default function AlbumClient({ slug }: { slug: string }) {
           </div>
         </header>
 
-        <section className="text-center py-8 px-4 flex flex-col items-center">
-          <h1 className="text-2xl md:text-4xl font-serif font-bold tracking-wide drop-shadow text-white">
-            {event.title}
-          </h1>
-          <p className="mt-1 text-xs md:text-sm text-[#FF6600] font-medium tracking-wide">
-            {new Date(event.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}
-          </p>
-          {ehEventoTeste(event) && (
-            <p className="mt-4 inline-block bg-[#FF6600]/15 border border-[#FF6600]/50 text-[#FF6600] text-xs font-bold px-4 py-2 rounded-full">
-              🧪 Teste grátis • {fotosReais(photos)}/{limiteFotosTeste(event)} fotos
-              {event.demo_expires_at
-                ? ` • aberto até ${new Date(event.demo_expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
-                : ''}
-            </p>
-          )}
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              onClick={startSlideshow}
-              disabled={photos.length === 0}
-              className="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-white border border-[#FF6600]/40 px-6 py-3 rounded-full transition disabled:opacity-40 shadow-lg font-semibold text-xs md:text-sm tracking-wide cursor-pointer hover:border-[#FF6600]"
-            >
-              <Maximize2 size={16} className="text-[#FF6600]" />
-              Apresentação no Telão
-            </button>
-
-            <a
-              href={`/e/${currentSlug}/upload?origem=feed`}
-              className="inline-flex items-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] text-white px-6 py-3 rounded-full transition shadow-lg shadow-[#FF6600]/25 font-semibold text-xs md:text-sm tracking-wide"
-            >
-              <Camera size={16} />
-              {photos.length > 0 ? 'Enviar novas fotos' : 'Enviar fotos'}
-            </a>
+        {/* Página do evento: foto, título, data e mensagem da contratante */}
+        <section className="mx-auto w-full max-w-xl px-3 pt-4 sm:px-4">
+          <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/95 shadow-2xl">
+            {event.bg_image_url ? (
+              <div className="relative">
+                <img src={event.bg_image_url} alt={`Foto de ${event.title}`} className="h-64 w-full object-cover sm:h-80" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 px-5 pb-4 text-center">
+                  <h1 className="font-serif text-3xl font-bold tracking-wide text-white drop-shadow md:text-4xl">{event.title}</h1>
+                  <p className="mt-1 text-xs font-medium tracking-wide text-[#FFB27A] md:text-sm">
+                    {new Date(event.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-gradient-to-br from-zinc-900 via-black to-[#FF6600]/25 px-5 py-10 text-center">
+                <h1 className="font-serif text-3xl font-bold tracking-wide text-white md:text-4xl">{event.title}</h1>
+                <p className="mt-1 text-xs font-medium tracking-wide text-[#FF6600] md:text-sm">
+                  {new Date(event.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}
+                </p>
+              </div>
+            )}
+            <div className="px-5 py-4 text-center">
+              <p className={`whitespace-pre-line text-sm leading-relaxed text-zinc-200 ${mensagemExpandida ? '' : 'line-clamp-4'}`}>
+                {mensagemAnfitria}
+              </p>
+              {mensagemAnfitria.length > 220 && (
+                <button type="button" onClick={() => setMensagemExpandida((v) => !v)}
+                  className="mt-1.5 cursor-pointer text-xs font-semibold text-[#FF6600] hover:text-white">
+                  {mensagemExpandida ? 'Ver menos' : 'Ver mais'}
+                </button>
+              )}
+              {ehEventoTeste(event) && (
+                <p className="mt-3 inline-block rounded-full border border-[#FF6600]/50 bg-[#FF6600]/15 px-4 py-2 text-xs font-bold text-[#FF6600]">
+                  🧪 Teste grátis • {fotosReais(photos)}/{limiteFotosTeste(event)} fotos
+                  {event.demo_expires_at
+                    ? ` • aberto até ${new Date(event.demo_expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+                    : ''}
+                </p>
+              )}
+            </div>
+            {/* Abas Enviar Fotos / Ver Galeria */}
+            <div className="grid grid-cols-2 border-t border-zinc-800" role="tablist" aria-label="Álbum do evento">
+              <button type="button" role="tab" aria-selected={aba === 'enviar'} onClick={abrirEnviar}
+                className={`flex cursor-pointer items-center justify-center gap-2 px-4 py-3.5 text-sm font-bold transition ${aba === 'enviar' ? 'bg-[#FF6600] text-white' : 'bg-black/40 text-zinc-300 hover:text-white'}`}>
+                <Camera size={17} /> Enviar Fotos
+              </button>
+              <button type="button" role="tab" aria-selected={aba === 'galeria'} onClick={() => setAba('galeria')}
+                className={`flex cursor-pointer items-center justify-center gap-2 px-4 py-3.5 text-sm font-bold transition ${aba === 'galeria' ? 'bg-[#FF6600] text-white' : 'bg-black/40 text-zinc-300 hover:text-white'}`}>
+                <Images size={17} /> Ver Galeria
+                <span className="rounded-full bg-black/35 px-2 py-0.5 text-[11px] font-semibold">{photos.length}</span>
+              </button>
+            </div>
           </div>
+          {aba === 'galeria' && photos.length > 0 && (
+            <div className="mt-3 flex justify-center">
+              <button onClick={startSlideshow}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#FF6600]/40 bg-zinc-900 px-5 py-2.5 text-xs font-semibold tracking-wide text-white shadow-lg transition hover:border-[#FF6600] hover:bg-zinc-800">
+                <Maximize2 size={15} className="text-[#FF6600]" /> Apresentação no Telão
+              </button>
+            </div>
+          )}
         </section>
 
+        {aba === 'enviar' ? (
+          <section className="mx-auto w-full max-w-xl flex-1">
+            <UploadClient key={envioKey} slug={currentSlug} embutido aoConcluir={concluirEnvio} />
+          </section>
+        ) : (
         <section className="max-w-xl mx-auto w-full px-3 sm:px-4 py-4 flex-1">
           {/* Identidade: nome uma vez, usado em foto, comentário e curtida */}
           <div className="mb-5 bg-zinc-900/90 border border-zinc-800 rounded-2xl px-4 py-3 flex items-center gap-3">
@@ -593,6 +649,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
             </div>
           )}
         </section>
+        )}
 
         <footer className="py-5 pb-24 text-xs text-zinc-500 border-t border-zinc-900 bg-black/80 flex flex-col items-center justify-center gap-1.5">
           <Image
@@ -606,13 +663,14 @@ export default function AlbumClient({ slug }: { slug: string }) {
         </footer>
       </div>
 
-      {!isSlideshow && (
-        <a
-          href={`/e/${currentSlug}/upload?origem=feed`}
-          className="fixed bottom-4 left-1/2 z-40 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-[#FF6600] px-6 py-3.5 text-sm font-bold text-white shadow-2xl shadow-[#FF6600]/40 transition hover:bg-[#E65C00]"
+      {!isSlideshow && aba === 'galeria' && (
+        <button
+          type="button"
+          onClick={abrirEnviar}
+          className="fixed bottom-4 left-1/2 z-40 inline-flex -translate-x-1/2 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-[#FF6600] px-6 py-3.5 text-sm font-bold text-white shadow-2xl shadow-[#FF6600]/40 transition hover:bg-[#E65C00]"
         >
           <Camera size={18} /> {photos.length > 0 ? 'Enviar novas fotos' : 'Enviar fotos'}
-        </a>
+        </button>
       )}
 
       {desafio && (
