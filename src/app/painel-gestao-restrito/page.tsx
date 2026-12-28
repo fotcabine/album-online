@@ -22,6 +22,9 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { PLANOS, planoDoEvento, rotuloPlano, type PlanoEvento } from '@/lib/planos';
+import { formatarWhatsapp, textoContatoTeste } from '@/lib/teste';
+import { gerarCardsMesasPdf } from '@/lib/cardsMesas';
+import SeletorModeloCards, { lerModeloCard } from '@/components/SeletorModeloCards';
 import jsPDF from 'jspdf';
 
 export default function SecretAdminPage() {
@@ -42,6 +45,7 @@ export default function SecretAdminPage() {
   const [activeEventData, setActiveEventData] = useState<any | null>(null);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [generatingCardsId, setGeneratingCardsId] = useState<string | null>(null);
 
   // Edição de evento
   const [editingEvent, setEditingEvent] = useState<any | null>(null);
@@ -50,6 +54,11 @@ export default function SecretAdminPage() {
   const [editBgImage, setEditBgImage] = useState<File | null>(null);
   const [editPlan, setEditPlan] = useState<PlanoEvento>('interativo');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Leads do teste grátis de 24 horas (lidos via rota de servidor)
+  const [leadsTeste, setLeadsTeste] = useState<any[]>([]);
+  const [leadsErro, setLeadsErro] = useState<string | null>(null);
+  const [leadsCarregando, setLeadsCarregando] = useState(false);
 
   // Moderação de fotos
   const [managingPhotosEvent, setManagingPhotosEvent] = useState<any | null>(null);
@@ -72,8 +81,32 @@ export default function SecretAdminPage() {
     if (pin === ADMIN_PIN) {
       setIsAuthenticated(true);
       fetchEvents();
+      fetchLeadsTeste(pin);
     } else {
       alert('Senha incorreta.');
+    }
+  };
+
+  // Leads ficam em tabela fechada: quem lê é a rota de servidor,
+  // conferindo a senha do painel lá (ALLMOMENTS_ADMIN_PIN).
+  const fetchLeadsTeste = async (senha: string) => {
+    setLeadsCarregando(true);
+    setLeadsErro(null);
+    try {
+      const resposta = await fetch('/api/teste/leads', {
+        headers: { 'x-admin-pin': senha },
+      });
+      const dados = await resposta.json().catch(() => ({}));
+      if (!resposta.ok) {
+        setLeadsErro(dados.erro || 'Não foi possível carregar os leads do teste.');
+        setLeadsTeste([]);
+        return;
+      }
+      setLeadsTeste(dados.leads || []);
+    } catch {
+      setLeadsErro('Não foi possível carregar os leads do teste.');
+    } finally {
+      setLeadsCarregando(false);
     }
   };
 
@@ -409,6 +442,36 @@ export default function SecretAdminPage() {
     }
   };
 
+  // Cards de mesa personalizados pelo sistema: foto de fundo, título,
+  // data e QR Code do álbum no modelo preto e laranja. Teste sai com
+  // marca d'água; evento pago sai limpo.
+  const handleDownloadCards = async (evt: any) => {
+    setGeneratingCardsId(evt.id);
+    try {
+      const blob = await gerarCardsMesasPdf({
+        titulo: evt.title,
+        dataEvento: evt.event_date,
+        albumUrl: `https://albumonline.fotcabine.com.br/e/${evt.slug}`,
+        fotoFundoUrl: evt.bg_image_url || null,
+        logoUrl: '/logo-fotcabine-transparente.png',
+        marcaDagua: evt.is_demo === true,
+        modelo: lerModeloCard(evt.slug),
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `all-moments-${evt.slug}-cards-das-mesas.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) {
+      alert('Erro ao gerar os cards das mesas: ' + (err?.message || 'tente novamente'));
+    } finally {
+      setGeneratingCardsId(null);
+    }
+  };
+
   const copyToClipboard = (url: string) => {
     navigator.clipboard.writeText(url);
     setCopiedUrl(url);
@@ -585,6 +648,86 @@ export default function SecretAdminPage() {
           </button>
         </form>
 
+        {/* Leads do teste grátis de 24 horas */}
+        <div className="bg-zinc-900 border border-[#FF6600]/50 rounded-2xl p-6 md:p-8 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+            <h2 className="text-lg font-bold text-white">
+              🧪 Leads do teste grátis{' '}
+              <span className="text-xs font-normal bg-zinc-800 text-zinc-300 px-2.5 py-0.5 rounded-full">
+                {leadsTeste.length}
+              </span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => fetchLeadsTeste(pin)}
+              className="text-xs bg-zinc-800 hover:bg-zinc-700 text-[#FF6600] border border-zinc-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <RefreshCw size={12} /> Atualizar
+            </button>
+          </div>
+          {leadsCarregando ? (
+            <p className="text-sm text-zinc-400 inline-flex items-center gap-2">
+              <Loader2 size={15} className="animate-spin text-[#FF6600]" /> Carregando leads...
+            </p>
+          ) : leadsErro ? (
+            <p className="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">{leadsErro}</p>
+          ) : leadsTeste.length === 0 ? (
+            <p className="text-sm text-zinc-400">Nenhum teste aberto ainda. Quem abrir o teste na página de venda aparece aqui com nome, WhatsApp e data do evento.</p>
+          ) : (
+            <div className="space-y-3">
+              {leadsTeste.map((lead) => {
+                const ativo = new Date(lead.expires_at).getTime() > Date.now();
+                const mensagem = textoContatoTeste(lead);
+                const linkConversa = `https://wa.me/${lead.whatsapp}?text=${encodeURIComponent(mensagem)}`;
+                const linkTeste = `https://albumonline.fotcabine.com.br/e/${lead.slug}`;
+                return (
+                  <article key={lead.id} className="bg-black/50 border border-zinc-800 rounded-2xl p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-white">{lead.nome}</h3>
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${ativo ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40' : 'bg-zinc-800 text-zinc-400 border border-zinc-700'}`}>
+                        {ativo ? 'Teste ativo' : 'Teste encerrado'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
+                      WhatsApp {formatarWhatsapp(lead.whatsapp)} • Evento em{' '}
+                      {new Date(`${lead.event_date}T12:00:00`).toLocaleDateString('pt-BR')} • Teste aberto em{' '}
+                      {new Date(lead.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}{' '}
+                      • Expira em{' '}
+                      {new Date(lead.expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <a
+                        href={linkConversa}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="bg-[#FF6600] hover:bg-[#E65C00] text-white text-xs font-bold px-4 py-2.5 rounded-xl"
+                      >
+                        Abrir conversa no WhatsApp
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(mensagem)}
+                        className="border border-zinc-700 hover:border-[#FF6600] text-zinc-200 text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        {copiedUrl === mensagem ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                        Copiar mensagem padrão
+                      </button>
+                      <a
+                        href={linkTeste}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="border border-zinc-700 hover:border-[#FF6600] text-zinc-200 text-xs font-semibold px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5"
+                      >
+                        Ver teste <ExternalLink size={13} />
+                      </a>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div className="space-y-4">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
             Eventos Ativos
@@ -615,6 +758,14 @@ export default function SecretAdminPage() {
                           <span className="bg-zinc-800 text-zinc-200 border border-zinc-700 text-[11px] font-semibold px-2 py-0.5 rounded-full">
                             {rotuloPlano(evt)}
                           </span>
+                          {evt.is_demo && (
+                            <span className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold px-2 py-0.5 rounded-full">
+                              🧪 Teste 24h
+                              {evt.demo_expires_at
+                                ? ` até ${new Date(evt.demo_expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+                                : ''}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-zinc-400 flex items-center gap-1.5 mt-1 font-mono">
                           <Calendar size={13} className="text-[#FF6600]" /> {evt.event_date}
@@ -653,6 +804,28 @@ export default function SecretAdminPage() {
                       className="w-full text-xs font-semibold py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition flex items-center justify-center gap-2 border border-zinc-700 cursor-pointer"
                     >
                       <ImageIcon size={14} className="text-[#FF6600]" /> Moderação / Excluir Fotos ({photoCount})
+                    </button>
+
+                    <SeletorModeloCards
+                      chaveEvento={evt.slug}
+                      titulo={evt.title}
+                      dataEvento={evt.event_date}
+                      fotoFundoUrl={evt.bg_image_url || null}
+                      compacto
+                    />
+                    <button
+                      onClick={() => handleDownloadCards(evt)}
+                      disabled={generatingCardsId === evt.id}
+                      className="w-full text-xs font-semibold py-2.5 px-3 rounded-xl bg-white hover:bg-zinc-200 text-black transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {generatingCardsId === evt.id ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <FileDown size={14} />
+                      )}
+                      {generatingCardsId === evt.id
+                        ? 'Criando cards...'
+                        : `Baixar cards das mesas (PDF)${evt.is_demo ? ' • teste com marca d’água' : ''}`}
                     </button>
 
                     <div className="flex items-center justify-between text-xs bg-black/60 p-2.5 rounded-xl border border-zinc-800">
