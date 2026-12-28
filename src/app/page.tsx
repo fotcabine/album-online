@@ -303,8 +303,8 @@ function VitrinePage() {
               <p className="inline-block bg-[#FF6600] text-black text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full">Diferencial ALL MOMENTS</p>
               <h2 className="mt-5 text-3xl md:text-5xl font-black leading-tight">🎯 Desafios Surpresa<br /><span className="text-[#FF6600]">Quem será o próximo?</span></h2>
               <p className="mt-4 text-zinc-300 leading-relaxed">
-                A cada <strong className="text-white">20 fotos postadas</strong> na festa, um convidado é escolhido de surpresa
-                e recebe um desafio fotográfico: foto com os noivos, a pose mais divertida da pista,
+                A qualquer momento da festa, <strong className="text-white">um convidado é escolhido de surpresa</strong> — sem aviso,
+                sem regra visível — e recebe um desafio fotográfico: foto com os noivos, a pose mais divertida da pista,
                 o brinde da mesa mais animada… Quem cumpre entra no feed com o selo
                 <strong className="text-[#FF6600]"> Desafio cumprido</strong>
               </p>
