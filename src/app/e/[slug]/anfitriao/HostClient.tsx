@@ -5,7 +5,9 @@ import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
-import { Download, Eye, EyeOff, Heart, Loader2, MessageCircle } from 'lucide-react';
+import { BookOpen, Download, Eye, EyeOff, Heart, Loader2, MessageCircle } from 'lucide-react';
+import { gerarAlbumRecadosPdf } from '@/lib/albumRecados';
+import { temRecursosInterativos } from '@/lib/planos';
 
 const isMessageCard = (p: any) => typeof p.image_url === 'string' && p.image_url.includes('/mensagem-');
 
@@ -18,6 +20,7 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
   const [denied, setDenied] = useState(false);
   const [needsMigration, setNeedsMigration] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [filter, setFilter] = useState<'todas' | 'fotos' | 'mensagens'>('todas');
 
   useEffect(() => {
@@ -28,10 +31,15 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
         if (!('host_token' in eventData)) { setNeedsMigration(true); setEvent(eventData); return; }
         if (!eventData.host_token || eventData.host_token !== token) { setDenied(true); return; }
         setEvent(eventData);
+        const interativo = temRecursosInterativos(eventData);
         const [photosRes, commentsRes, likesRes] = await Promise.all([
           supabase.from('photos').select('*').eq('event_id', eventData.id).order('created_at', { ascending: false }),
-          supabase.from('photo_comments').select('*').eq('event_id', eventData.id).order('created_at', { ascending: true }),
-          supabase.from('photo_likes').select('*').eq('event_id', eventData.id),
+          interativo
+            ? supabase.from('photo_comments').select('*').eq('event_id', eventData.id).order('created_at', { ascending: true })
+            : Promise.resolve({ data: [], error: null }),
+          interativo
+            ? supabase.from('photo_likes').select('*').eq('event_id', eventData.id)
+            : Promise.resolve({ data: [], error: null }),
         ]);
         setPhotos(photosRes.data || []);
         if (commentsRes.error || likesRes.error) setNeedsMigration(true);
@@ -63,11 +71,44 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
         const blob = await (await fetch(photo.image_url)).blob();
         zip.file(`${isMessageCard(photo) ? 'mensagem' : 'foto'}-${i + 1}.jpg`, blob);
       }));
-      const lines = comments.map((c) => `${c.guest_name}: ${c.comment}`);
-      if (lines.length) zip.file('comentarios.txt', lines.join('\n'));
+      // Comentários agrupados pela foto correspondente (mesma numeração
+      // dos arquivos do ZIP), para a contratante saber de qual foto é cada um.
+      if (comments.length) {
+        const blocks: string[] = [];
+        photos.forEach((photo, i) => {
+          const own = comments.filter((c) => c.photo_id === photo.id);
+          if (!own.length) return;
+          const nome = `${isMessageCard(photo) ? 'mensagem' : 'foto'}-${i + 1}.jpg`;
+          blocks.push(
+            `${nome} (de ${photo.guest_name || 'Convidado'}):\n` +
+            own.map((c) => `  ${c.guest_name}: ${c.comment}${c.hidden ? ' [oculto na galeria]' : ''}`).join('\n'),
+          );
+        });
+        if (blocks.length) zip.file('comentarios.txt', blocks.join('\n\n'));
+      }
       saveAs(await zip.generateAsync({ type: 'blob' }), `${event?.slug || 'all-moments'}-todas-as-fotos.zip`);
     } catch { alert('Erro ao baixar as fotos.'); }
     finally { setDownloading(false); }
+  };
+
+  // Álbum digital de recados: PDF com fotos + comentários como recados.
+  // Fotos/comentários ocultos ficam fora (respeita a moderação dela).
+  const downloadAlbumRecados = async () => {
+    if (!photos.length) return;
+    setDownloadingPdf(true);
+    try {
+      const blob = await gerarAlbumRecadosPdf({
+        titulo: event?.title || 'Nosso evento',
+        dataEvento: event?.event_date,
+        photos,
+        comments,
+        likes,
+        logoUrl: '/logo-fotcabine-transparente.png',
+        capaUrl: event?.bg_image_url || null,
+      });
+      saveAs(blob, `${event?.slug || 'all-moments'}-album-de-recados.pdf`);
+    } catch { alert('Erro ao gerar o álbum de recados.'); }
+    finally { setDownloadingPdf(false); }
   };
 
   if (loading) return <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center"><Loader2 className="animate-spin text-[#FF6600]" size={36} /></div>;
@@ -93,7 +134,7 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
       <main className="max-w-6xl mx-auto px-4 py-8">
         <h1 className="text-2xl md:text-4xl font-serif font-bold text-center">{event?.title}</h1>
         <p className="text-center text-sm text-zinc-400 mt-2">
-          {photos.filter((p) => !isMessageCard(p)).length} fotos • {photos.filter(isMessageCard).length} mensagens • {comments.length} comentários • {likes.length} curtidas
+          {photos.filter((p) => !isMessageCard(p)).length} fotos • {photos.filter(isMessageCard).length} mensagens{temRecursosInterativos(event) ? ` • ${comments.length} comentários • ${likes.length} curtidas` : ''}
         </p>
         {needsMigration && (
           <p className="mt-4 text-center text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
@@ -104,6 +145,11 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
           <button onClick={downloadAll} disabled={downloading || !photos.length} className="inline-flex items-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] px-6 py-3 rounded-full font-semibold text-sm cursor-pointer disabled:opacity-40">
             <Download size={16} /> {downloading ? 'Baixando...' : `Baixar tudo (${photos.length})`}
           </button>
+          {temRecursosInterativos(event) && (
+          <button onClick={downloadAlbumRecados} disabled={downloadingPdf || !photos.length} className="inline-flex items-center gap-2 bg-white text-black hover:bg-zinc-200 px-6 py-3 rounded-full font-semibold text-sm cursor-pointer disabled:opacity-40">
+            <BookOpen size={16} /> {downloadingPdf ? 'Gerando álbum...' : 'Baixar álbum de recados (PDF)'}
+          </button>
+          )}
           {(['todas', 'fotos', 'mensagens'] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)} className={`px-5 py-3 rounded-full text-sm font-semibold cursor-pointer border ${filter === f ? 'bg-white text-black border-white' : 'bg-zinc-900 border-zinc-700'}`}>
               {f === 'todas' ? 'Tudo' : f === 'fotos' ? 'Fotos' : 'Mensagens'}
@@ -116,7 +162,9 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
               <img src={p.image_url} alt={isMessageCard(p) ? 'Mensagem de convidado' : 'Foto do evento'} className="aspect-square w-full object-cover" loading="lazy" />
               <div className="p-3 space-y-2">
                 <p className="text-xs text-zinc-400">{isMessageCard(p) ? '💬 Mensagem de ' : 'Foto de '}<strong className="text-white">{p.guest_name || 'Convidado'}</strong></p>
-                <p className="text-xs text-zinc-400 inline-flex items-center gap-1"><Heart size={12} className="text-[#FF6600]" /> {likeCount(p.id)} curtidas</p>
+                {temRecursosInterativos(event) && (
+                  <p className="text-xs text-zinc-400 inline-flex items-center gap-1"><Heart size={12} className="text-[#FF6600]" /> {likeCount(p.id)} curtidas</p>
+                )}
                 {comments.filter((c) => c.photo_id === p.id).map((c) => (
                   <div key={c.id} className={`flex items-start justify-between gap-2 text-xs ${c.hidden ? 'opacity-50 line-through' : ''}`}>
                     <p><strong className="text-[#FF6600]">{c.guest_name}:</strong> {c.comment}</p>

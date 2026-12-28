@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Image from 'next/image';
+import SeloDesafio from '@/components/SeloDesafio';
+import ProvaSocialPopup from '@/components/ProvaSocialPopup';
 
 // A página de vendas vive em allmoments.fotcabine.com.br.
 // Em albumonline.fotcabine.com.br (endereço original, onde fica a ADM),
@@ -26,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL('https://allmoments.fotcabine.com.br'),
     title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
     description:
-      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. ALL MOMENTS Digital R$ 67; no combo com equipamento, o Digital completo por R$ 99, com até 40 cards impressos agregados. Atendimento online para todo o Brasil.',
+      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. Planos Digital R$ 59, Interativo R$ 79 (comentários, curtidas, Desafios Surpresa e álbum de recados) e Combo com equipamento Fot Cabine R$ 89. Atendimento online para todo o Brasil.',
     alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
   };
 }
@@ -36,6 +38,66 @@ const WHATSAPP =
   encodeURIComponent(
     'Olá! Acessei a página do ALL MOMENTS e gostaria de um orçamento do álbum online para o meu evento.'
   );
+
+const whatsappPlano = (plano: string, valor: string) =>
+  'https://wa.me/5521992801818?text=' +
+  encodeURIComponent(
+    `Olá! Acessei a página do ALL MOMENTS e quero o plano ${plano} (${valor}) para o meu evento. Pode me passar mais informações?`
+  );
+
+const planos = [
+  {
+    nome: 'Digital',
+    chamada: 'O essencial, sem complicação',
+    resumo: 'Todas as fotos dos convidados reunidas num álbum só, direto do celular para você.',
+    valor: 'R$ 59',
+    nota: 'por evento',
+    destaque: false,
+    itens: [
+      'Link exclusivo do seu evento',
+      'QR Code para enviar fotos sem baixar app',
+      'Cards em PDF inclusos',
+      'Galeria online por 90 dias após o evento',
+      'Download de todas as fotos',
+    ],
+    botao: 'Quero o Digital',
+  },
+  {
+    nome: 'Interativo',
+    chamada: 'Uma rede social na sua festa!',
+    resumo:
+      'Acesso liberado para todos os convidados comentarem e curtirem as fotos uns dos outros. A festa continua acontecendo dentro do álbum!',
+    valor: 'R$ 79',
+    nota: 'por evento',
+    destaque: true,
+    selo: 'O queridinho das festas',
+    itens: [
+      'Tudo do Digital, e mais:',
+      '💬 Comentários em todas as fotos postadas',
+      '❤️ Curtidas para os melhores momentos',
+      'Cards personalizados',
+      '🎯 Desafios Surpresa no feed da festa',
+      '📖 Álbum digital com fotos e recados dos convidados',
+    ],
+    botao: 'Quero o Interativo',
+  },
+  {
+    nome: 'Combo com Equipamento Fot Cabine',
+    chamada: 'A experiência completa na festa',
+    resumo: 'O Interativo completo, com a nossa equipe levando os cards impressos para as mesas.',
+    valor: 'R$ 89',
+    nota: 'no combo com equipamento Fot Cabine',
+    destaque: false,
+    selo: 'Digital + Interativo',
+    itens: [
+      'Digital + Interativo completos: você não perde nada, só agrega',
+      'Até 40 cards 10x15 impressos e personalizados',
+      'Cards distribuídos nas mesas pela nossa equipe',
+      'Apenas para cidades atendidas pela Fot Cabine',
+    ],
+    botao: 'Quero o Combo',
+  },
+];
 
 const passos = [
   {
@@ -94,7 +156,7 @@ const faq = [
   {
     pergunta: 'Como recebo as fotos depois da festa?',
     resposta:
-      'Você recebe um link exclusivo do seu evento com todas as fotos enviadas pelos convidados. A galeria fica online por 90 dias após o evento e você pode baixar todas as fotos nesse período.',
+      'Você recebe um link exclusivo do seu evento com todas as fotos enviadas pelos convidados. A galeria fica online por 90 dias após o evento e você pode baixar todas as fotos nesse período. Nos planos Interativo e Combo, você baixa também um álbum digital em PDF com as fotos e os recados dos convidados.',
   },
   {
     pergunta: 'Para quais eventos serve o ALL MOMENTS?',
@@ -102,14 +164,19 @@ const faq = [
       'Casamentos, 15 anos, formaturas, aniversários e confraternizações — qualquer festa em que os convidados registrem momentos pelo celular.',
   },
   {
+    pergunta: 'Qual a diferença entre Digital, Interativo e Combo?',
+    resposta:
+      'O Digital (R$ 59) é o essencial: link exclusivo, QR Code, cards em PDF, galeria por 90 dias e download de todas as fotos. O Interativo (R$ 79) transforma o álbum numa rede social da sua festa: inclui tudo do Digital e libera comentários e curtidas para todos os convidados nas fotos uns dos outros, além de cards personalizados, Desafios Surpresa e o álbum digital com fotos e recados. O Combo (R$ 89) é o Digital + Interativo completos com até 40 cards 10x15 impressos e personalizados distribuídos nas mesas pela nossa equipe, fechando qualquer equipamento do portfólio Fot Cabine — apenas para cidades atendidas pela Fot Cabine. Você não perde nada de um plano para o outro: só agrega.',
+  },
+  {
     pergunta: 'Como funciona o combo com equipamento?',
     resposta:
-      'Fechando qualquer equipamento do portfólio Fot Cabine (cabine de fotos, totens, plataforma 360 e mais), você leva o ALL MOMENTS Digital completo por R$ 99 — link exclusivo, QR Code e galeria por 90 dias — com até 40 cards 10x15 impressos e personalizados agregados, espalhados nas mesas pela nossa equipe. Você não perde nada do Digital: só ganha os cards impressos.',
+      'Fechando qualquer equipamento do portfólio Fot Cabine (cabine de fotos, totens, plataforma 360 e mais), você leva o Digital + Interativo completos por R$ 89, com até 40 cards 10x15 impressos e personalizados agregados e distribuídos nas mesas pela nossa equipe. Disponível apenas para cidades atendidas pela Fot Cabine.',
   },
   {
     pergunta: 'Vocês atendem em quais cidades?',
     resposta:
-      'Em todas! O ALL MOMENTS é administrado a distância: você recebe o link e os cards do seu evento e usa em qualquer cidade do Brasil.',
+      'Os planos Digital e Interativo atendem em todas: são administrados a distância, você recebe o link e os cards do seu evento e usa em qualquer cidade do Brasil. O Combo, por envolver nossa equipe e equipamento no local, é apenas para cidades atendidas pela Fot Cabine.',
   },
 ];
 
@@ -294,6 +361,67 @@ function VitrinePage() {
           </div>
         </section>
 
+
+        {/* Desafios Surpresa */}
+        <section id="desafios" className="px-6 py-14 bg-black border-y-4 border-[#FF6600]">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+            <div>
+              <p className="inline-block bg-[#FF6600] text-black text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full">Nos planos Interativo e Combo</p>
+              <h2 className="mt-5 text-3xl md:text-5xl font-black leading-tight">🎯 Desafios Surpresa<br /><span className="text-[#FF6600]">Quem será o próximo?</span></h2>
+              <p className="mt-4 text-zinc-300 leading-relaxed">
+                A qualquer momento da festa, <strong className="text-white">um convidado é escolhido de surpresa</strong> — sem aviso,
+                sem regra visível — e recebe um desafio fotográfico: foto com os noivos, a pose mais divertida da pista,
+                o brinde da mesa mais animada… Quem cumpre entra no feed com o selo
+                <strong className="text-[#FF6600]"> Desafio cumprido</strong>
+              </p>
+              <p className="mt-3 text-zinc-400 leading-relaxed">
+                Ninguém sabe quem será o próximo — e é isso que mantém todo mundo de olho no feed a festa inteira.
+                Não é só um álbum: é a rede social privada da sua festa.
+              </p>
+            </div>
+            <div className="relative mx-auto w-full max-w-sm bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-7 text-center shadow-2xl shadow-[#FF6600]/20">
+              <SeloDesafio className="absolute -top-3 -right-2 h-10 w-10 rotate-12 sm:-right-3" />
+              <p className="text-5xl">🎯</p>
+              <p className="mt-3 text-2xl font-black">Você foi escolhido!</p>
+              <p className="mt-1 text-xs uppercase tracking-widest text-[#FF6600] font-bold">Desafio Surpresa</p>
+              <p className="mt-4 text-lg text-zinc-100">“Foto com os noivos”</p>
+              <p className="mt-3 text-sm text-zinc-400">Poste a foto do desafio e ela entra no feed com o selo <strong className="text-white">Desafio cumprido</strong></p>
+              <span className="mt-6 block bg-[#FF6600] text-white font-bold py-3.5 rounded-xl">Cumprir desafio 📸</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Álbum de recados */}
+        <section id="album-recados" className="px-6 py-14">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+            <div>
+              <p className="inline-block bg-[#FF6600]/15 text-[#FF6600] border border-[#FF6600]/40 text-xs font-bold tracking-widest uppercase px-3 py-1 rounded-full">Depois da festa • Interativo e Combo</p>
+              <h2 className="mt-5 text-3xl md:text-5xl font-black leading-tight">Um álbum digital com fotos <span className="text-[#FF6600]">e recados</span></h2>
+              <p className="mt-4 text-zinc-300 leading-relaxed">
+                Na sua área exclusiva, você baixa de dois jeitos: <strong className="text-white">todas as fotos soltas</strong>,
+                para revelar e compartilhar como quiser, e um <strong className="text-white">álbum digital em PDF</strong> já montado,
+                com a foto de capa do seu evento, cada foto acompanhada dos comentários dos convidados como recadinhos,
+                as mensagens deixadas na entrada e até o selo dos Desafios Surpresa cumpridos.
+              </p>
+              <p className="mt-3 text-zinc-400 leading-relaxed">
+                É a lembrança pronta para guardar, imprimir ou mandar para a família — sem precisar caçar foto por foto no WhatsApp.
+              </p>
+            </div>
+            <div className="mx-auto w-full max-w-sm space-y-4">
+              <div className="bg-zinc-950 border border-zinc-800 rounded-3xl p-6">
+                <p className="text-3xl">📥</p>
+                <p className="mt-2 font-bold">Baixar tudo</p>
+                <p className="mt-1 text-sm text-zinc-400">Todas as fotos e mensagens do evento, em qualidade original.</p>
+              </div>
+              <div className="bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-6 shadow-2xl shadow-[#FF6600]/20">
+                <p className="text-3xl">📖</p>
+                <p className="mt-2 font-bold">Álbum de recados em PDF</p>
+                <p className="mt-1 text-sm text-zinc-400">Fotos, comentários como recados e curtidas, montados num álbum digital da sua festa.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Valores */}
         <section id="valores" className="px-6 py-14 bg-zinc-900/50 border-y border-zinc-900">
           <div className="max-w-6xl mx-auto">
@@ -301,55 +429,46 @@ function VitrinePage() {
               Valores <span className="text-[#FF6600]">sem surpresa</span>
             </h2>
             <p className="mt-3 text-zinc-400 max-w-2xl">
-              Pagamento único por evento. Compre agora e use na data da sua festa.
+              Pagamento único por evento. Escolha como a sua festa vai viver dentro do álbum:
+              só as fotos, a rede social completa ou a experiência com a nossa equipe no local.
             </p>
-            <div className="mt-10 grid md:grid-cols-2 gap-6 max-w-4xl">
-              <article className="bg-zinc-950 border border-zinc-800 rounded-3xl p-8 flex flex-col">
-                <h3 className="text-xl font-bold">ALL MOMENTS Digital</h3>
-                <p className="mt-4 text-5xl font-black">
-                  R$ 67
-                </p>
-                <p className="text-sm text-zinc-500">por evento</p>
-                <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
-                  <li>✓ Link exclusivo do seu evento</li>
-                  <li>✓ QR Code para os convidados enviarem fotos sem baixar app</li>
-                  <li>✓ Cards personalizados em PDF inclusos</li>
-                  <li>✓ Galeria online por 90 dias após o evento</li>
-                  <li>✓ Download de todas as fotos</li>
-                </ul>
-                <a
-                  href={WHATSAPP}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-8 text-center border border-[#FF6600] text-[#FF6600] hover:bg-[#FF6600] hover:text-black font-bold px-6 py-3 rounded-full"
+            <div className="mt-10 grid md:grid-cols-3 gap-6 items-stretch">
+              {planos.map((plano) => (
+                <article
+                  key={plano.nome}
+                  className={`relative bg-zinc-950 rounded-3xl p-8 flex flex-col ${plano.destaque ? 'border-2 border-[#FF6600] shadow-2xl shadow-[#FF6600]/20' : 'border border-zinc-800'}`}
                 >
-                  Quero o Digital
-                </a>
-              </article>
-
-              <article className="relative bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-8 flex flex-col">
-                <span className="absolute -top-3 left-8 bg-[#FF6600] text-black text-xs font-black tracking-wide uppercase px-3 py-1 rounded-full">
-                  Combo com equipamento
-                </span>
-                <h3 className="text-xl font-bold">ALL MOMENTS Digital + papelaria impressa</h3>
-                <p className="mt-4 text-5xl font-black text-[#FF6600]">
-                  R$ 99
-                </p>
-                <p className="text-sm text-zinc-500">no combo com equipamento Fot Cabine</p>
-                <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
-                  <li>✓ ALL MOMENTS Digital completo (link exclusivo, QR Code e galeria por 90 dias)</li>
-                  <li>✓ Até 40 cards 10x15 impressos e personalizados, espalhados nas mesas pela nossa equipe</li>
-                  <li>✓ Válido fechando qualquer equipamento do nosso portfólio</li>
-                </ul>
-                <a
-                  href={WHATSAPP}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-8 text-center bg-[#FF6600] hover:bg-[#ff7a26] text-black font-bold px-6 py-3 rounded-full"
-                >
-                  Quero o combo
-                </a>
-              </article>
+                  {plano.selo && (
+                    <span className="absolute -top-3 left-8 bg-[#FF6600] text-black text-xs font-black tracking-wide uppercase px-3 py-1 rounded-full">
+                      {plano.selo}
+                    </span>
+                  )}
+                  <h3 className="text-xl font-bold">{plano.nome}</h3>
+                  <p
+                    className={`mt-3 font-black leading-tight ${plano.destaque ? 'text-3xl text-[#FF6600]' : 'text-2xl text-zinc-100'}`}
+                  >
+                    {plano.chamada}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-zinc-400">{plano.resumo}</p>
+                  <p className={`mt-6 text-5xl font-black ${plano.destaque ? 'text-[#FF6600]' : ''}`}>
+                    {plano.valor}
+                  </p>
+                  <p className="text-sm text-zinc-500">{plano.nota}</p>
+                  <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
+                    {plano.itens.map((item) => (
+                      <li key={item}>✓ {item}</li>
+                    ))}
+                  </ul>
+                  <a
+                    href={whatsappPlano(plano.nome, plano.valor)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`mt-8 text-center font-bold px-6 py-3 rounded-full ${plano.destaque ? 'bg-[#FF6600] hover:bg-[#ff7a26] text-black' : 'border border-[#FF6600] text-[#FF6600] hover:bg-[#FF6600] hover:text-black'}`}
+                  >
+                    {plano.botao}
+                  </a>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -430,6 +549,9 @@ function VitrinePage() {
           Fot Cabine © 2026 • Todos os direitos reservados
         </p>
       </footer>
+
+      {/* Prova social: "Fulana fechou o plano Digital/Interativo" (nunca Combo). */}
+      <ProvaSocialPopup />
     </div>
   );
 }

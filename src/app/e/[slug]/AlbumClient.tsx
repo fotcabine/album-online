@@ -2,7 +2,11 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { candidatosDesafio } from '@/lib/desafios';
+import { temRecursosInterativos } from '@/lib/planos';
+import SeloDesafio from '@/components/SeloDesafio';
 import {
   Heart,
   MessageCircle,
@@ -20,6 +24,7 @@ import {
 
 export default function AlbumClient({ slug }: { slug: string }) {
   const currentSlug = slug;
+  const router = useRouter();
 
   const [event, setEvent] = useState<any>(null);
   const [photos, setPhotos] = useState<any[]>([]);
@@ -32,6 +37,9 @@ export default function AlbumClient({ slug }: { slug: string }) {
   const [guestKey, setGuestKey] = useState('');
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
+  // Desafios Surpresa 🎯 (estado no Supabase via RPC atômica)
+  const [desafio, setDesafio] = useState<string | null>(null);
+  const desafioTentadoRef = useRef(false);
 
   // Estados da Apresentação de Slides (Modo Telão)
   const [isSlideshow, setIsSlideshow] = useState(false);
@@ -66,12 +74,17 @@ export default function AlbumClient({ slug }: { slug: string }) {
           let key = localStorage.getItem('allmoments_guest_key') || '';
           if (!key) { key = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('allmoments_guest_key', key); }
           setGuestKey(key);
-          const [likesRes, commentsRes] = await Promise.all([
-            supabase.from('photo_likes').select('*').eq('event_id', eventData.id),
-            supabase.from('photo_comments').select('*').eq('event_id', eventData.id).eq('hidden', false).order('created_at', { ascending: true }),
-          ]);
-          if (likesRes.error || commentsRes.error) { setSocialAvailable(false); }
-          else { setLikes(likesRes.data || []); setComments(commentsRes.data || []); }
+          if (!temRecursosInterativos(eventData)) {
+            // Plano Digital: sem comentários/curtidas (nem busca).
+            setSocialAvailable(false);
+          } else {
+            const [likesRes, commentsRes] = await Promise.all([
+              supabase.from('photo_likes').select('*').eq('event_id', eventData.id),
+              supabase.from('photo_comments').select('*').eq('event_id', eventData.id).eq('hidden', false).order('created_at', { ascending: true }),
+            ]);
+            if (likesRes.error || commentsRes.error) { setSocialAvailable(false); }
+            else { setLikes(likesRes.data || []); setComments(commentsRes.data || []); }
+          }
         }
       } catch (err) {
         console.error('Erro na requisição inicial:', err);
@@ -123,6 +136,50 @@ export default function AlbumClient({ slug }: { slug: string }) {
       supabase.removeChannel(channel);
     };
   }, [event?.id]);
+
+  // Desafios Surpresa: surpresa aleatória (gatilhos internos no banco,
+  // nunca exibidos). A reivindicação é atômica (RPC claim_desafio com lock
+  // na linha do evento): vários aparelhos ao mesmo tempo, só um escolhido.
+  // Tenta ao abrir, quando o feed muda e a cada 45s, porque gatilhos de
+  // tempo/comportamento podem armar com a galeria aberta. Sem a migration
+  // complementar aplicada, a RPC nova não existe e nada acontece (sem erro
+  // para o convidado).
+  useEffect(() => {
+    if (!event?.id || loading || desafio || !temRecursosInterativos(event)) return;
+    let cancelado = false;
+    const tentar = async () => {
+      if (desafioTentadoRef.current) return;
+      desafioTentadoRef.current = true;
+      try {
+        const { data, error } = await supabase.rpc('claim_desafio', {
+          p_event_id: event.id,
+          p_candidates: candidatosDesafio(event.title || ''),
+          p_guest_name: guestName.trim() || null,
+          p_guest_key: guestKey || null,
+        });
+        if (!cancelado && !error && typeof data === 'string' && data) setDesafio(data);
+      } catch { /* sem desafios neste álbum: feed segue normal */ }
+      finally { desafioTentadoRef.current = false; }
+    };
+    tentar();
+    const timer = setInterval(tentar, 45000);
+    return () => { cancelado = true; clearInterval(timer); };
+  }, [event?.id, event?.title, loading, desafio, guestName, guestKey, photos.length, likes.length, comments.length]);
+
+  const aceitarDesafio = () => {
+    if (!event || !desafio) return;
+    try { sessionStorage.setItem(`desafio_pendente_${event.id}`, desafio); } catch { /* URL já carrega */ }
+    router.push(`/e/${currentSlug}/upload?desafio=${encodeURIComponent(desafio)}`);
+  };
+
+  const recusarDesafio = async () => {
+    const atual = desafio;
+    setDesafio(null);
+    if (!event || !atual) return;
+    try {
+      await supabase.rpc('release_desafio', { p_event_id: event.id, p_text: atual });
+    } catch { /* pendente expira sozinho no banco */ }
+  };
 
   // 3. Controle do Slideshow
   useEffect(() => {
@@ -176,7 +233,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
   const myLike = (photoId: string) => likes.find((l) => l.photo_id === photoId && l.guest_key === guestKey);
 
   const toggleLike = async (photo: any) => {
-    if (!socialAvailable || !event) return;
+    if (!socialAvailable || !event || !temRecursosInterativos(event)) return;
     const existing = myLike(photo.id);
     if (existing) {
       setLikes((prev) => prev.filter((l) => l.id !== existing.id));
@@ -192,7 +249,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
 
   const sendComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePhoto || !commentText.trim() || !guestName.trim() || !event) return;
+    if (!activePhoto || !commentText.trim() || !guestName.trim() || !event || !temRecursosInterativos(event)) return;
     setSendingComment(true);
     localStorage.setItem(`guest_name_${event.id}`, guestName.trim());
     const { data, error } = await supabase.from('photo_comments')
@@ -306,6 +363,9 @@ export default function AlbumClient({ slug }: { slug: string }) {
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
                     <ZoomIn size={18} className="text-white" />
                   </div>
+                  {temRecursosInterativos(event) && p.challenge_done && (
+                    <SeloDesafio className="absolute top-1 right-1 h-5 w-5 rotate-12 sm:h-[22px] sm:w-[22px]" />
+                  )}
                   {socialAvailable && (likeCount(p.id) > 0 || commentCount(p.id) > 0) && (
                     <div className="absolute bottom-1.5 left-1.5 flex items-center gap-2 bg-black/70 rounded-full px-2 py-0.5 text-[10px] text-white">
                       <span className="inline-flex items-center gap-0.5"><Heart size={11} className="text-[#FF6600]" />{likeCount(p.id)}</span>
@@ -329,6 +389,20 @@ export default function AlbumClient({ slug }: { slug: string }) {
           <span>FotCabine • Álbum Digital do Evento</span>
         </footer>
       </div>
+
+      {desafio && (
+        <div className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4 backdrop-blur-md">
+          <div className="w-full max-w-sm bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-7 text-center shadow-2xl shadow-[#FF6600]/30">
+            <p className="text-5xl">🎯</p>
+            <h2 className="mt-3 text-2xl font-black">Você foi escolhido!</h2>
+            <p className="mt-1 text-xs uppercase tracking-widest text-[#FF6600] font-bold">Desafio Surpresa</p>
+            <p className="mt-4 text-lg text-zinc-100 leading-snug">“{desafio}”</p>
+            <p className="mt-3 text-sm text-zinc-400">Poste a foto do desafio e ela entra no feed com o selo <strong className="text-white">Desafio cumprido 🏆</strong></p>
+            <button onClick={aceitarDesafio} className="mt-6 w-full bg-[#FF6600] hover:bg-[#E65C00] text-white font-bold py-3.5 rounded-xl cursor-pointer shadow-lg shadow-[#FF6600]/25">Cumprir desafio 📸</button>
+            <button onClick={recusarDesafio} className="mt-2 w-full text-zinc-400 hover:text-white py-2 text-xs cursor-pointer">Agora não, só quero ver as fotos</button>
+          </div>
+        </div>
+      )}
 
       {activePhoto && (
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-3 sm:p-6 backdrop-blur-md" onClick={() => setActivePhoto(null)}>
@@ -362,9 +436,9 @@ export default function AlbumClient({ slug }: { slug: string }) {
                   </div>
                 </form>
               </div>
-            ) : (
+            ) : temRecursosInterativos(event) ? (
               <p className="text-center text-xs text-zinc-500 mt-3">Curtidas e comentários em breve neste álbum.</p>
-            )}
+            ) : null}
           </div>
         </div>
       )}

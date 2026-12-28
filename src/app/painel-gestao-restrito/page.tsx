@@ -21,6 +21,7 @@ import {
   Download
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { PLANOS, planoDoEvento, rotuloPlano, type PlanoEvento } from '@/lib/planos';
 import jsPDF from 'jspdf';
 
 export default function SecretAdminPage() {
@@ -32,6 +33,7 @@ export default function SecretAdminPage() {
   const [slug, setSlug] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [bgImage, setBgImage] = useState<File | null>(null);
+  const [plan, setPlan] = useState<PlanoEvento>('interativo');
   const [loading, setLoading] = useState(false);
 
   // Modais de QR Code e Arte
@@ -46,6 +48,7 @@ export default function SecretAdminPage() {
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState('');
   const [editBgImage, setEditBgImage] = useState<File | null>(null);
+  const [editPlan, setEditPlan] = useState<PlanoEvento>('interativo');
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Moderação de fotos
@@ -109,25 +112,34 @@ export default function SecretAdminPage() {
 
       const cleanSlug = slug.trim().toLowerCase().replace(/\s+/g, '-');
 
-      const { data: insertedEvent, error: insertError } = await supabase
+      const novoEvento = {
+        title,
+        slug: cleanSlug,
+        event_date: eventDate,
+        bg_image_url: bgImageUrl,
+      };
+      let { data: insertedEvent, error: insertError } = await supabase
         .from('events')
-        .insert([
-          {
-            title,
-            slug: cleanSlug,
-            event_date: eventDate,
-            bg_image_url: bgImageUrl,
-          },
-        ])
+        .insert([{ ...novoEvento, plan }])
         .select()
         .single();
-
+      if (insertError && /plan/.test(insertError.message || '')) {
+        // Migration de planos ainda não aplicada: cria sem a coluna
+        // (o evento nasce Interativo pelo padrão do app).
+        ({ data: insertedEvent, error: insertError } = await supabase
+          .from('events')
+          .insert([novoEvento])
+          .select()
+          .single());
+        if (!insertError) alert('Evento criado. A coluna de plano ainda não existe no banco: aplique a migration de planos para o plano escolhido valer.');
+      }
       if (insertError) throw insertError;
 
       setTitle('');
       setSlug('');
       setEventDate('');
       setBgImage(null);
+      setPlan('interativo');
       fetchEvents();
 
       if (insertedEvent) {
@@ -157,6 +169,7 @@ export default function SecretAdminPage() {
     setEditTitle(evt.title);
     setEditDate(evt.event_date);
     setEditBgImage(null);
+    setEditPlan(planoDoEvento(evt));
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -183,15 +196,22 @@ export default function SecretAdminPage() {
         bgImageUrl = publicUrlData.publicUrl;
       }
 
-      const { error } = await supabase
+      const dadosEditados = {
+        title: editTitle,
+        event_date: editDate,
+        bg_image_url: bgImageUrl,
+      };
+      let { error } = await supabase
         .from('events')
-        .update({
-          title: editTitle,
-          event_date: editDate,
-          bg_image_url: bgImageUrl,
-        })
+        .update({ ...dadosEditados, plan: editPlan })
         .eq('id', editingEvent.id);
-
+      if (error && /plan/.test(error.message || '')) {
+        ({ error } = await supabase
+          .from('events')
+          .update(dadosEditados)
+          .eq('id', editingEvent.id));
+        if (!error) alert('Evento atualizado. A coluna de plano ainda não existe no banco: aplique a migration de planos para o plano escolhido valer.');
+      }
       if (error) throw error;
 
       setEditingEvent(null);
@@ -533,6 +553,20 @@ export default function SecretAdminPage() {
           </div>
 
           <div>
+            <label className="block text-xs uppercase font-medium text-zinc-400 mb-1.5">Plano do Evento</label>
+            <select
+              value={plan}
+              onChange={(e) => setPlan(e.target.value as PlanoEvento)}
+              className="w-full md:w-96 bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-4 py-2.5 text-sm text-white outline-none transition"
+            >
+              {PLANOS.map((p) => (
+                <option key={p.valor} value={p.valor}>{p.rotulo}</option>
+              ))}
+            </select>
+            <p className="text-[11px] text-zinc-500 mt-1">Digital: galeria e download. Interativo e Combo: comentários, curtidas, Desafios Surpresa e álbum de recados.</p>
+          </div>
+
+          <div>
             <label className="block text-xs uppercase font-medium text-zinc-400 mb-1.5">Arte de Fundo / Marca de Água (Opcional)</label>
             <input
               type="file"
@@ -577,6 +611,9 @@ export default function SecretAdminPage() {
                           <h3 className="text-lg font-bold text-white">{evt.title}</h3>
                           <span className="bg-[#FF6600]/15 text-[#FF6600] border border-[#FF6600]/30 text-[11px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
                             <ImageIcon size={11} /> {photoCount} {photoCount === 1 ? 'foto' : 'fotos'}
+                          </span>
+                          <span className="bg-zinc-800 text-zinc-200 border border-zinc-700 text-[11px] font-semibold px-2 py-0.5 rounded-full">
+                            {rotuloPlano(evt)}
                           </span>
                         </div>
                         <p className="text-xs text-zinc-400 flex items-center gap-1.5 mt-1 font-mono">
@@ -857,6 +894,19 @@ export default function SecretAdminPage() {
                 onChange={(e) => setEditDate(e.target.value)}
                 className="w-full bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-4 py-2 text-sm text-white outline-none"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs uppercase text-zinc-400 mb-1">Plano do Evento</label>
+              <select
+                value={editPlan}
+                onChange={(e) => setEditPlan(e.target.value as PlanoEvento)}
+                className="w-full bg-black border border-zinc-700 focus:border-[#FF6600] rounded-xl px-4 py-2 text-sm text-white outline-none"
+              >
+                {PLANOS.map((p) => (
+                  <option key={p.valor} value={p.valor}>{p.rotulo}</option>
+                ))}
+              </select>
             </div>
 
             <div>

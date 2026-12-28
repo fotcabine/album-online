@@ -25,6 +25,7 @@ export default function UploadClient({ slug }: { slug: string }) {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadComplete, setUploadComplete] = useState(false);
   const [limitWarning, setLimitWarning] = useState<string | null>(null);
+  const [desafio, setDesafio] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -41,6 +42,8 @@ export default function UploadClient({ slug }: { slug: string }) {
         if (error) console.error('Erro ao buscar evento:', error);
         if (data) {
           setEvent(data);
+          const d = new URLSearchParams(window.location.search).get('desafio') || sessionStorage.getItem(`desafio_pendente_${data.id}`);
+          if (d) { setDesafio(d); setShowWelcomeMessage(false); }
           
           const hasLeftMessage = localStorage.getItem(`msg_sent_${data.id}`);
           const savedGuestName = localStorage.getItem(`guest_name_${data.id}`);
@@ -85,47 +88,61 @@ export default function UploadClient({ slug }: { slug: string }) {
 
         ctx.drawImage(bgImg, 0, 0, 1080, 1080);
 
-        ctx.fillStyle = '#18181b';
-        ctx.font = 'italic 38px "Georgia", serif';
-        ctx.textAlign = 'center';
-
-        const maxWidth = 640;
-        const lineHeight = 54;
-        
+        // Texto sempre DENTRO do balão: quebra por largura medida,
+        // palavra longa é partida e a fonte diminui até caber na
+        // área interna do balão (mensagem de até 250 caracteres).
         let formattedMessage = guestMessage.trim();
         if (!formattedMessage.startsWith('“') && !formattedMessage.startsWith('"')) {
           formattedMessage = `“${formattedMessage}”`;
         }
-
-        const words = formattedMessage.split(' ');
-        let line = '';
-        const lines: string[] = [];
-
-        for (let n = 0; n < words.length; n++) {
-          const testLine = line + words[n] + ' ';
-          const metrics = ctx.measureText(testLine);
-          if (metrics.width > maxWidth && n > 0) {
-            lines.push(line.trim());
-            line = words[n] + ' ';
-          } else {
-            line = testLine;
+        const centroX = 465;
+        const maxWidth = 560;
+        const alturaMaxima = 330;
+        const quebrar = (texto: string): string[] => {
+          const linhas: string[] = [];
+          let linha = '';
+          for (const palavraBruta of texto.split(/\s+/)) {
+            let palavra = palavraBruta;
+            while (ctx.measureText(palavra).width > maxWidth) {
+              let corte = palavra.length;
+              while (corte > 1 && ctx.measureText(palavra.slice(0, corte)).width > maxWidth) corte--;
+              if (linha) { linhas.push(linha); linha = ''; }
+              linhas.push(palavra.slice(0, corte));
+              palavra = palavra.slice(corte);
+            }
+            const teste = linha ? `${linha} ${palavra}` : palavra;
+            if (ctx.measureText(teste).width > maxWidth && linha) {
+              linhas.push(linha);
+              linha = palavra;
+            } else {
+              linha = teste;
+            }
           }
+          if (linha) linhas.push(linha);
+          return linhas;
+        };
+        let tamanhoFonte = 38;
+        let lines: string[] = [];
+        let lineHeight = 54;
+        for (; tamanhoFonte >= 22; tamanhoFonte -= 2) {
+          ctx.font = `italic ${tamanhoFonte}px "Georgia", serif`;
+          lineHeight = Math.round(tamanhoFonte * 1.42);
+          lines = quebrar(formattedMessage);
+          if (lines.length * lineHeight <= alturaMaxima) break;
         }
-        lines.push(line.trim());
-
+        ctx.fillStyle = '#18181b';
+        ctx.textAlign = 'center';
         const totalTextHeight = lines.length * lineHeight;
-        let startY = 420 - totalTextHeight / 2;
-
+        let startY = 420 - totalTextHeight / 2 + tamanhoFonte * 0.35;
         for (const l of lines) {
-          ctx.fillText(l, 465, startY);
+          ctx.fillText(l, centroX, startY, maxWidth);
           startY += lineHeight;
         }
-
-        const authorY = Math.min(startY + 45, 690);
-
+        const authorY = Math.min(startY + 28, 690);
         ctx.fillStyle = '#27272a';
         ctx.font = 'bold 26px sans-serif';
-        ctx.fillText(`— ${authorName.trim().toUpperCase()}`, 465, authorY);
+        const autor = `— ${authorName.trim().toUpperCase()}`;
+        ctx.fillText(autor, centroX, authorY, maxWidth);
 
         canvas.toBlob((blob) => resolve(blob), 'image/jpeg', 0.95);
       };
@@ -141,9 +158,20 @@ export default function UploadClient({ slug }: { slug: string }) {
         ctx.strokeRect(90, 90, 900, 700);
 
         ctx.fillStyle = '#18181b';
-        ctx.font = 'italic 38px "Georgia", serif';
+        ctx.font = 'italic 34px "Georgia", serif';
         ctx.textAlign = 'center';
-        ctx.fillText(guestMessage.trim(), 540, 420);
+        const palavras = guestMessage.trim().split(/\s+/);
+        const linhasFb: string[] = [];
+        let linhaFb = '';
+        for (const palavra of palavras) {
+          const teste = linhaFb ? `${linhaFb} ${palavra}` : palavra;
+          if (ctx.measureText(teste).width > 760 && linhaFb) {
+            linhasFb.push(linhaFb);
+            linhaFb = palavra;
+          } else linhaFb = teste;
+        }
+        if (linhaFb) linhasFb.push(linhaFb);
+        linhasFb.slice(0, 10).forEach((l, i) => ctx.fillText(l, 540, 360 + i * 48, 760));
 
         ctx.fillStyle = '#27272a';
         ctx.font = 'bold 26px sans-serif';
@@ -239,11 +267,27 @@ export default function UploadClient({ slug }: { slug: string }) {
           .from('photos')
           .getPublicUrl(fileName);
 
-        await supabase.from('photos').insert({
+        const { data: inserted } = await supabase.from('photos').insert({
           event_id: event.id,
           image_url: publicUrlData.publicUrl,
           guest_name: guestName.trim() || 'Convidado',
-        });
+        }).select('id').maybeSingle();
+        if (desafio && inserted?.id) {
+          // Marca a foto como desafio cumprido e limpa o pendente, de forma
+          // atômica no banco. Só a primeira foto enviada leva o selo.
+          // Sem a migration, falha em silêncio e a foto entra normal.
+          try {
+            const { data: concluido } = await supabase.rpc('complete_desafio', {
+              p_event_id: event.id,
+              p_photo_id: inserted.id,
+              p_text: desafio,
+            });
+            if (concluido) {
+              setDesafio(null);
+              try { sessionStorage.removeItem(`desafio_pendente_${event.id}`); } catch { /* ok */ }
+            }
+          } catch { /* foto já entrou; selo é detalhe */ }
+        }
 
         completed++;
         setUploadProgress(Math.round((completed / filesToUpload.length) * 100));
@@ -394,6 +438,13 @@ export default function UploadClient({ slug }: { slug: string }) {
           <div className="text-center mb-6">
             <h1 className="text-2xl md:text-3xl font-bold font-serif text-white">{event.title}</h1>
             <p className="text-xs text-zinc-400 mt-1">Envie até 3 fotos tiradas na festa para o álbum</p>
+            {desafio && (
+              <div className="mt-4 bg-[#FF6600]/15 border border-[#FF6600] rounded-2xl px-4 py-3 text-left">
+                <p className="text-xs font-black uppercase tracking-widest text-[#FF6600]">🎯 Seu Desafio Surpresa</p>
+                <p className="mt-1 text-sm text-white font-semibold">“{desafio}”</p>
+                <p className="text-xs text-zinc-400">Envie a foto e ela entra no feed com o selo Desafio cumprido 🏆</p>
+              </div>
+            )}
           </div>
 
           {uploadComplete ? (
