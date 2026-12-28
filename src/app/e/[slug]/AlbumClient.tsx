@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { candidatosDesafio } from '@/lib/desafios';
 import { temRecursosInterativos } from '@/lib/planos';
 import SeloDesafio from '@/components/SeloDesafio';
+import TesteEncerrado from '@/components/TesteEncerrado';
+import { ehEventoTeste, fotosReais, limiteFotosTeste, testeExpirado } from '@/lib/teste';
 import {
   Heart,
   MessageCircle,
@@ -354,6 +356,9 @@ export default function AlbumClient({ slug }: { slug: string }) {
     );
   }
 
+  // Teste grátis encerrado (24h): link fecha com chamada para contratar.
+  if (testeExpirado(event)) return <TesteEncerrado />;
+
   return (
     <div className="min-h-screen bg-zinc-950 text-white relative overflow-x-hidden flex flex-col justify-between">
       {event.bg_image_url && (
@@ -390,6 +395,14 @@ export default function AlbumClient({ slug }: { slug: string }) {
           <p className="mt-1 text-xs md:text-sm text-[#FF6600] font-medium tracking-wide">
             {new Date(event.event_date + 'T00:00:00').toLocaleDateString('pt-BR', { dateStyle: 'long' })}
           </p>
+          {ehEventoTeste(event) && (
+            <p className="mt-4 inline-block bg-[#FF6600]/15 border border-[#FF6600]/50 text-[#FF6600] text-xs font-bold px-4 py-2 rounded-full">
+              🧪 Teste grátis • {fotosReais(photos)}/{limiteFotosTeste(event)} fotos
+              {event.demo_expires_at
+                ? ` • aberto até ${new Date(event.demo_expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+                : ''}
+            </p>
+          )}
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
