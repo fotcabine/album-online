@@ -8,6 +8,9 @@ import { saveAs } from 'file-saver';
 import { BookOpen, Download, Eye, EyeOff, Heart, Loader2, MessageCircle } from 'lucide-react';
 import { gerarAlbumRecadosPdf } from '@/lib/albumRecados';
 import { temRecursosInterativos } from '@/lib/planos';
+import TesteEncerrado from '@/components/TesteEncerrado';
+import PersonalizarAlbum from '@/components/PersonalizarAlbum';
+import { ehEventoTeste, testeExpirado } from '@/lib/teste';
 
 const isMessageCard = (p: any) => typeof p.image_url === 'string' && p.image_url.includes('/mensagem-');
 
@@ -105,6 +108,9 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
         likes,
         logoUrl: '/logo-fotcabine-transparente.png',
         capaUrl: event?.bg_image_url || null,
+        // No teste grátis, o álbum virtual sai com marca d'água Fot
+        // Cabine em todas as páginas; evento pago sai limpo.
+        marcaDagua: ehEventoTeste(event),
       });
       saveAs(blob, `${event?.slug || 'all-moments'}-album-de-recados.pdf`);
     } catch { alert('Erro ao gerar o álbum de recados.'); }
@@ -119,6 +125,8 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
       <p className="text-zinc-500 text-xs">Confira o link exclusivo enviado pela Fot Cabine.</p>
     </div>
   );
+
+  if (testeExpirado(event)) return <TesteEncerrado />;
 
   const visible = photos.filter((p) => filter === 'todas' || (filter === 'mensagens' ? isMessageCard(p) : !isMessageCard(p)));
   const likeCount = (id: string) => likes.filter((l) => l.photo_id === id).length;
@@ -136,18 +144,37 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
         <p className="text-center text-sm text-zinc-400 mt-2">
           {photos.filter((p) => !isMessageCard(p)).length} fotos • {photos.filter(isMessageCard).length} mensagens{temRecursosInterativos(event) ? ` • ${comments.length} comentários • ${likes.length} curtidas` : ''}
         </p>
+        {ehEventoTeste(event) && (
+          <p className="mt-4 text-center text-xs font-bold text-[#FF6600] bg-[#FF6600]/10 border border-[#FF6600]/40 rounded-xl p-3">
+            🧪 Teste grátis de 24 horas
+            {event?.demo_expires_at
+              ? ` • aberto até ${new Date(event.demo_expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+              : ''}
+            {' '}• álbum em PDF com marca d&apos;água Fot Cabine
+          </p>
+        )}
         {needsMigration && (
           <p className="mt-4 text-center text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
             Curtidas, comentários e moderação aguardam a atualização do banco de dados pela Fot Cabine.
           </p>
         )}
+        <PersonalizarAlbum
+          event={event}
+          slug={slug}
+          token={token}
+          onUpdated={(atualizado) => setEvent(atualizado)}
+        />
         <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {/* No teste, nada de ZIP com fotos limpas: o download é o
+              álbum virtual em PDF com marca d'água. */}
+          {!ehEventoTeste(event) && (
           <button onClick={downloadAll} disabled={downloading || !photos.length} className="inline-flex items-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] px-6 py-3 rounded-full font-semibold text-sm cursor-pointer disabled:opacity-40">
             <Download size={16} /> {downloading ? 'Baixando...' : `Baixar tudo (${photos.length})`}
           </button>
+          )}
           {temRecursosInterativos(event) && (
           <button onClick={downloadAlbumRecados} disabled={downloadingPdf || !photos.length} className="inline-flex items-center gap-2 bg-white text-black hover:bg-zinc-200 px-6 py-3 rounded-full font-semibold text-sm cursor-pointer disabled:opacity-40">
-            <BookOpen size={16} /> {downloadingPdf ? 'Gerando álbum...' : 'Baixar álbum de recados (PDF)'}
+            <BookOpen size={16} /> {downloadingPdf ? 'Gerando álbum...' : ehEventoTeste(event) ? 'Baixar álbum virtual (PDF com marca d\'água)' : 'Baixar álbum de recados (PDF)'}
           </button>
           )}
           {(['todas', 'fotos', 'mensagens'] as const).map((f) => (
