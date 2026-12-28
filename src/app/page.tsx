@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Image from 'next/image';
+import SeloDesafio from '@/components/SeloDesafio';
 
 // A página de vendas vive em allmoments.fotcabine.com.br.
 // Em albumonline.fotcabine.com.br (endereço original, onde fica a ADM),
@@ -26,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL('https://allmoments.fotcabine.com.br'),
     title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
     description:
-      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. ALL MOMENTS Digital R$ 67; no combo com equipamento, o Digital completo por R$ 99, com até 40 cards impressos agregados. Atendimento online para todo o Brasil.',
+      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa, mais um álbum digital com fotos e recados dos convidados. ALL MOMENTS Digital R$ 67; no combo com equipamento, o Digital completo por R$ 99, com até 40 cards impressos agregados. Atendimento online para todo o Brasil.',
     alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
   };
 }
@@ -94,7 +95,7 @@ const faq = [
   {
     pergunta: 'Como recebo as fotos depois da festa?',
     resposta:
-      'Você recebe um link exclusivo do seu evento com todas as fotos enviadas pelos convidados. A galeria fica online por 90 dias após o evento e você pode baixar todas as fotos nesse período.',
+      'Você recebe um link exclusivo do seu evento com todas as fotos enviadas pelos convidados. A galeria fica online por 90 dias após o evento e você pode baixar todas as fotos nesse período — e também um álbum digital em PDF com as fotos e os recados dos convidados.',
   },
   {
     pergunta: 'Para quais eventos serve o ALL MOMENTS?',
@@ -294,6 +295,67 @@ function VitrinePage() {
           </div>
         </section>
 
+
+        {/* Desafios Surpresa */}
+        <section id="desafios" className="px-6 py-14 bg-black border-y-4 border-[#FF6600]">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+            <div>
+              <p className="inline-block bg-[#FF6600] text-black text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full">Diferencial ALL MOMENTS</p>
+              <h2 className="mt-5 text-3xl md:text-5xl font-black leading-tight">🎯 Desafios Surpresa<br /><span className="text-[#FF6600]">Quem será o próximo?</span></h2>
+              <p className="mt-4 text-zinc-300 leading-relaxed">
+                A cada <strong className="text-white">20 fotos postadas</strong> na festa, um convidado é escolhido de surpresa
+                e recebe um desafio fotográfico: foto com os noivos, a pose mais divertida da pista,
+                o brinde da mesa mais animada… Quem cumpre entra no feed com o selo
+                <strong className="text-[#FF6600]"> Desafio cumprido</strong>
+              </p>
+              <p className="mt-3 text-zinc-400 leading-relaxed">
+                Ninguém sabe quem será o próximo — e é isso que mantém todo mundo de olho no feed a festa inteira.
+                Não é só um álbum: é a rede social privada da sua festa.
+              </p>
+            </div>
+            <div className="relative mx-auto w-full max-w-sm bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-7 text-center shadow-2xl shadow-[#FF6600]/20">
+              <SeloDesafio className="absolute -top-3 -right-2 h-10 w-10 rotate-12 sm:-right-3" />
+              <p className="text-5xl">🎯</p>
+              <p className="mt-3 text-2xl font-black">Você foi escolhido!</p>
+              <p className="mt-1 text-xs uppercase tracking-widest text-[#FF6600] font-bold">Desafio Surpresa</p>
+              <p className="mt-4 text-lg text-zinc-100">“Foto com os noivos”</p>
+              <p className="mt-3 text-sm text-zinc-400">Poste a foto do desafio e ela entra no feed com o selo <strong className="text-white">Desafio cumprido</strong></p>
+              <span className="mt-6 block bg-[#FF6600] text-white font-bold py-3.5 rounded-xl">Cumprir desafio 📸</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Álbum de recados */}
+        <section id="album-recados" className="px-6 py-14">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+            <div>
+              <p className="inline-block bg-[#FF6600]/15 text-[#FF6600] border border-[#FF6600]/40 text-xs font-bold tracking-widest uppercase px-3 py-1 rounded-full">Depois da festa</p>
+              <h2 className="mt-5 text-3xl md:text-5xl font-black leading-tight">Um álbum digital com fotos <span className="text-[#FF6600]">e recados</span></h2>
+              <p className="mt-4 text-zinc-300 leading-relaxed">
+                Na sua área exclusiva, você baixa de dois jeitos: <strong className="text-white">todas as fotos soltas</strong>,
+                para revelar e compartilhar como quiser, e um <strong className="text-white">álbum digital em PDF</strong> já montado,
+                com a foto de capa do seu evento, cada foto acompanhada dos comentários dos convidados como recadinhos,
+                as mensagens deixadas na entrada e até o selo dos Desafios Surpresa cumpridos.
+              </p>
+              <p className="mt-3 text-zinc-400 leading-relaxed">
+                É a lembrança pronta para guardar, imprimir ou mandar para a família — sem precisar caçar foto por foto no WhatsApp.
+              </p>
+            </div>
+            <div className="mx-auto w-full max-w-sm space-y-4">
+              <div className="bg-zinc-950 border border-zinc-800 rounded-3xl p-6">
+                <p className="text-3xl">📥</p>
+                <p className="mt-2 font-bold">Baixar tudo</p>
+                <p className="mt-1 text-sm text-zinc-400">Todas as fotos e mensagens do evento, em qualidade original.</p>
+              </div>
+              <div className="bg-zinc-950 border-2 border-[#FF6600] rounded-3xl p-6 shadow-2xl shadow-[#FF6600]/20">
+                <p className="text-3xl">📖</p>
+                <p className="mt-2 font-bold">Álbum de recados em PDF</p>
+                <p className="mt-1 text-sm text-zinc-400">Fotos, comentários como recados e curtidas, montados num álbum digital da sua festa.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Valores */}
         <section id="valores" className="px-6 py-14 bg-zinc-900/50 border-y border-zinc-900">
           <div className="max-w-6xl mx-auto">
@@ -316,6 +378,8 @@ function VitrinePage() {
                   <li>✓ Cards personalizados em PDF inclusos</li>
                   <li>✓ Galeria online por 90 dias após o evento</li>
                   <li>✓ Download de todas as fotos</li>
+                  <li>✓ 🎯 Desafios Surpresa no feed da festa</li>
+                  <li>✓ 📖 Álbum digital com fotos e recados dos convidados</li>
                 </ul>
                 <a
                   href={WHATSAPP}
@@ -339,6 +403,8 @@ function VitrinePage() {
                 <ul className="mt-6 space-y-2 text-zinc-300 flex-1">
                   <li>✓ ALL MOMENTS Digital completo (link exclusivo, QR Code e galeria por 90 dias)</li>
                   <li>✓ Até 40 cards 10x15 impressos e personalizados, espalhados nas mesas pela nossa equipe</li>
+                  <li>✓ 🎯 Desafios Surpresa no feed da festa</li>
+                  <li>✓ 📖 Álbum digital com fotos e recados dos convidados</li>
                   <li>✓ Válido fechando qualquer equipamento do nosso portfólio</li>
                 </ul>
                 <a
