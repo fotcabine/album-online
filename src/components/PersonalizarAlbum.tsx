@@ -15,8 +15,9 @@ import {
   Save,
   Sparkles,
 } from 'lucide-react';
-import { gerarCardsDesafioPdf, gerarCardsMesasPdf, type ModeloCard, type TipoDesafioCard } from '@/lib/cardsMesas';
-import SeletorModeloCards, { SeletorDesafioCards, lerModeloCard, lerTipoDesafio } from './SeletorModeloCards';
+import { gerarCardsPassoAPassoPdf, gerarCardsMesasPdf, type ModeloCard, type TipoPassoCard } from '@/lib/cardsMesas';
+import { temRecursosInterativos } from '@/lib/planos';
+import SeletorModeloCards, { SeletorPassoCards, lerModeloCard, lerTipoPasso } from './SeletorModeloCards';
 import { ehEventoTeste } from '@/lib/teste';
 
 interface Props {
@@ -35,9 +36,9 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
   const [salvando, setSalvando] = useState(false);
   const [gerandoCards, setGerandoCards] = useState(false);
   const [modeloCard, setModeloCard] = useState<ModeloCard>('claro-elegante');
-  const [tipoDesafio, setTipoDesafio] = useState<TipoDesafioCard>('casamento');
+  const [tipoPasso, setTipoPasso] = useState<TipoPassoCard>('casamento');
   const [frenteVerso, setFrenteVerso] = useState(false);
-  const [gerandoDesafio, setGerandoDesafio] = useState(false);
+  const [gerandoPasso, setGerandoPasso] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -53,10 +54,15 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
     setPreview(event?.bg_image_url || null);
   }, [event?.id, event?.title, event?.event_date, event?.bg_image_url]);
 
-  useEffect(() => { setModeloCard(lerModeloCard(slug)); setTipoDesafio(lerTipoDesafio(slug)); }, [slug]);
+  useEffect(() => { setModeloCard(lerModeloCard(slug)); setTipoPasso(lerTipoPasso(slug)); }, [slug]);
+
+  // QR dos convidados abre o álbum já na tela de enviar fotos
+  // (Felipe, 28/12/2026 às 16:34); o link copiável continua o do álbum.
+  const albumUrlEnviar = `${albumUrl}?enviar=1`;
+  const interativo = temRecursosInterativos(event);
 
   useEffect(() => {
-    QRCode.toDataURL(albumUrl, {
+    QRCode.toDataURL(albumUrlEnviar, {
       width: 640,
       margin: 1,
       errorCorrectionLevel: 'M',
@@ -64,7 +70,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
     })
       .then(setQr)
       .catch(() => setQr(''));
-  }, [albumUrl]);
+  }, [albumUrlEnviar]);
 
   useEffect(() => {
     if (!foto) return;
@@ -124,11 +130,12 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
       const blob = await gerarCardsMesasPdf({
         titulo: titulo || event?.title || 'Nosso evento',
         dataEvento,
-        albumUrl,
+        albumUrl: albumUrlEnviar,
         fotoFundoUrl: preview,
         logoUrl: '/logo-fotcabine-transparente.png',
         marcaDagua: ehEventoTeste(event),
         modelo: modeloCard,
+        interativo,
       });
       saveAs(blob, `all-moments-${slug}-cards-das-mesas.pdf`);
       setMensagem(
@@ -143,21 +150,21 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
     }
   };
 
-  const baixarDesafio = async () => {
-    setGerandoDesafio(true); setErro(null);
+  const baixarPassoAPasso = async () => {
+    setGerandoPasso(true); setErro(null);
     try {
-      const blob = await gerarCardsDesafioPdf({
-        titulo: titulo || event?.title || 'Nosso evento', dataEvento, albumUrl,
+      const blob = await gerarCardsPassoAPassoPdf({
+        titulo: titulo || event?.title || 'Nosso evento', dataEvento, albumUrl: albumUrlEnviar,
         fotoFundoUrl: preview, logoUrl: '/logo-fotcabine-transparente.png',
-        marcaDagua: ehEventoTeste(event), modelo: modeloCard, tipoDesafio,
-        frenteVersoDesafios: frenteVerso,
+        marcaDagua: ehEventoTeste(event), modelo: modeloCard, tipoPasso, interativo,
+        frenteVersoPassoAPasso: frenteVerso,
       });
-      saveAs(blob, `all-moments-${slug}-cards-de-desafio.pdf`);
+      saveAs(blob, `all-moments-${slug}-cards-passo-a-passo.pdf`);
       setMensagem(frenteVerso
-        ? 'PDF frente e verso gerado: página 1 card QR, página 2 desafios. Imprima duplex virando na borda longa.'
-        : 'Cards de desafio gerados: 4 por folha A4, prontos para imprimir e cortar.');
-    } catch { setErro('Não foi possível gerar os cards de desafio agora.'); }
-    finally { setGerandoDesafio(false); }
+        ? 'PDF frente e verso gerado: página 1 card QR, página 2 passo a passo. Imprima duplex virando na borda longa.'
+        : 'Cards passo a passo gerados: 4 por folha A4, prontos para imprimir e cortar.');
+    } catch { setErro('Não foi possível gerar os cards passo a passo agora.'); }
+    finally { setGerandoPasso(false); }
   };
 
   return (
@@ -261,7 +268,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
             <QrCode size={18} className="text-[#FF6600]" /> QR Code dos convidados
           </h3>
           <p className="mt-1 text-sm leading-relaxed text-zinc-400">
-            Este QR Code abre o álbum para enviar fotos, navegar, comentar e curtir.
+            Este QR Code abre o álbum já na tela de enviar fotos. Depois do primeiro envio, o convidado cai no álbum atualizado e usa o botão “Enviar novas fotos”.
           </p>
 
           {qr && (
@@ -298,10 +305,10 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
           </div>
 
           <div className="mt-5">
-            <SeletorDesafioCards chaveEvento={slug} titulo={titulo || event?.title || 'Nosso evento'} qrUrl={qr} valor={tipoDesafio} onChange={setTipoDesafio} />
+            <SeletorPassoCards chaveEvento={slug} titulo={titulo || event?.title || 'Nosso evento'} qrUrl={qr} valor={tipoPasso} onChange={setTipoPasso} interativo={interativo} />
             <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-relaxed text-zinc-300">
               <input type="checkbox" checked={frenteVerso} onChange={(e) => setFrenteVerso(e.target.checked)} className="mt-0.5 accent-[#FF6600]" />
-              Frente QR / verso desafios no mesmo PDF (impressão duplex)
+              Frente QR / verso passo a passo no mesmo PDF (impressão duplex)
             </label>
           </div>
 
@@ -327,10 +334,10 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
               )}
               {gerandoCards ? 'Criando cards...' : 'Baixar cards das mesas (PDF)'}
             </button>
-            <button type="button" onClick={baixarDesafio} disabled={gerandoDesafio}
+            <button type="button" onClick={baixarPassoAPasso} disabled={gerandoPasso}
               className="inline-flex items-center justify-center gap-2 rounded-full border border-[#FF6600] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#FF6600]/10 disabled:opacity-50">
-              {gerandoDesafio ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-              {gerandoDesafio ? 'Criando desafios...' : 'Baixar cards de desafio (PDF)'}
+              {gerandoPasso ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+              {gerandoPasso ? 'Criando passo a passo...' : 'Baixar cards passo a passo (PDF)'}
             </button>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-zinc-500">

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
-import { MODELOS_CARDS, MODELOS_DESAFIO, momentosDoCard, type ModeloCard, type TipoDesafioCard } from '@/lib/cardsMesas';
+import { MODELOS_CARDS, MODELOS_PASSO_A_PASSO, passosDoCard, type ModeloCard, type TipoPassoCard } from '@/lib/cardsMesas';
 
 interface Props {
   /** Identifica o evento para guardar a escolha neste aparelho. */
@@ -224,13 +224,15 @@ export default function SeletorModeloCards({
   );
 }
 
-export function lerTipoDesafio(chaveEvento: string): TipoDesafioCard {
+export function lerTipoPasso(chaveEvento: string): TipoPassoCard {
   if (typeof window === 'undefined') return 'casamento';
-  const salvo = window.localStorage.getItem(`allmoments-desafio-tipo-${chaveEvento}`);
-  return MODELOS_DESAFIO.some((m) => m.id === salvo) ? (salvo as TipoDesafioCard) : 'casamento';
+  // Chave nova; a antiga (tipo de desafio) vale como tema visual salvo.
+  const salvo = window.localStorage.getItem(`allmoments-passo-tipo-${chaveEvento}`)
+    || window.localStorage.getItem(`allmoments-desafio-tipo-${chaveEvento}`);
+  return MODELOS_PASSO_A_PASSO.some((m) => m.id === salvo) ? (salvo as TipoPassoCard) : 'casamento';
 }
 
-const CORES_DESAFIO: Record<TipoDesafioCard, { fundo: string; texto: string; destaque: string }> = {
+const CORES_PASSO: Record<TipoPassoCard, { fundo: string; texto: string; destaque: string }> = {
   casamento: { fundo: '#FDF8F3', texto: '#5C3A40', destaque: '#B26E76' },
   'quinze-anos': { fundo: '#FDF5F5', texto: '#6E424E', destaque: '#BE848C' },
   aniversario: { fundo: '#FDFAF2', texto: '#544634', destaque: '#C48A5C' },
@@ -238,24 +240,28 @@ const CORES_DESAFIO: Record<TipoDesafioCard, { fundo: string; texto: string; des
   corporativo: { fundo: '#FBFAF6', texto: '#223048', destaque: '#7A6C4E' },
 };
 
-export function SeletorDesafioCards({ chaveEvento, titulo, qrUrl, valor, onChange, compacto }: {
+// Card passo a passo (Felipe, 28/12/2026 às 16:34): sem desafios no
+// impresso — só ensina acessar, colocar o nome, postar e, no
+// Interativo/Combo, comentar e curtir. No Digital, ver o álbum.
+export function SeletorPassoCards({ chaveEvento, titulo, qrUrl, valor, onChange, compacto, interativo = true }: {
   chaveEvento: string; titulo: string; qrUrl?: string;
-  valor?: TipoDesafioCard; onChange?: (t: TipoDesafioCard) => void; compacto?: boolean;
+  valor?: TipoPassoCard; onChange?: (t: TipoPassoCard) => void; compacto?: boolean;
+  interativo?: boolean;
 }) {
-  const [interno, setInterno] = useState<TipoDesafioCard>('casamento');
+  const [interno, setInterno] = useState<TipoPassoCard>('casamento');
   const tipo = valor ?? interno;
-  useEffect(() => { if (valor === undefined) setInterno(lerTipoDesafio(chaveEvento)); }, [chaveEvento, valor]);
-  const escolher = (t: TipoDesafioCard) => {
+  useEffect(() => { if (valor === undefined) setInterno(lerTipoPasso(chaveEvento)); }, [chaveEvento, valor]);
+  const escolher = (t: TipoPassoCard) => {
     setInterno(t);
-    try { window.localStorage.setItem(`allmoments-desafio-tipo-${chaveEvento}`, t); } catch {}
+    try { window.localStorage.setItem(`allmoments-passo-tipo-${chaveEvento}`, t); } catch {}
     onChange?.(t);
   };
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Card de desafio das mesas</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">Card passo a passo das mesas</p>
       <div className="mt-2 grid grid-cols-5 gap-2">
-        {MODELOS_DESAFIO.map((m) => {
-          const ativo = tipo === m.id; const c = CORES_DESAFIO[m.id];
+        {MODELOS_PASSO_A_PASSO.map((m) => {
+          const ativo = tipo === m.id; const c = CORES_PASSO[m.id];
           return (
             <button key={m.id} type="button" onClick={() => escolher(m.id)} aria-pressed={ativo}
               className={`overflow-hidden rounded-xl border-2 text-left transition cursor-pointer ${ativo ? 'border-[#FF6600]' : 'border-zinc-700 hover:border-zinc-500'}`}>
@@ -263,13 +269,14 @@ export function SeletorDesafioCards({ chaveEvento, titulo, qrUrl, valor, onChang
                 <p className="text-[6px]" style={{ color: c.destaque }}>✿ ✿ ✿</p>
                 <p className="font-serif text-[8px] font-bold leading-tight" style={{ color: c.texto }}>{m.titulo}</p>
                 <p className="mt-0.5 line-clamp-1 text-[6px] font-bold" style={{ color: c.texto }}>{titulo}</p>
-                <ul className="mt-1 space-y-0.5 text-left">
-                  {momentosDoCard(m.id).slice(0, 5).map((momento) => (
-                    <li key={momento} className="line-clamp-1 text-[5.5px] leading-tight" style={{ color: c.texto }}>
-                      <span style={{ color: c.destaque }}>♥ </span>{momento}
+                <ol className="mt-1 space-y-1 text-left">
+                  {passosDoCard(interativo).map((passo, i) => (
+                    <li key={passo.titulo} className="flex items-center gap-1 text-[5.5px] leading-tight" style={{ color: c.texto }}>
+                      <span className="flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full text-[5px] font-bold text-white" style={{ background: c.destaque }}>{i + 1}</span>
+                      <span className="line-clamp-1 font-bold">{passo.titulo}</span>
                     </li>
                   ))}
-                </ul>
+                </ol>
                 {qrUrl ? <img src={qrUrl} alt="" className="mt-1.5 h-7 w-7 bg-white p-0.5" /> :
                   <div className="mt-1.5 flex h-7 w-7 items-center justify-center bg-white text-[7px] font-bold text-black">QR</div>}
                 <span className="mt-auto flex rounded-[3px] bg-black px-1.5 py-0.5">
@@ -284,7 +291,7 @@ export function SeletorDesafioCards({ chaveEvento, titulo, qrUrl, valor, onChang
           );
         })}
       </div>
-      {!compacto && <p className="mt-1.5 text-[11px] text-zinc-500">Checklist delicado de momentos para fotografar, com QR Code do álbum.</p>}
+      {!compacto && <p className="mt-1.5 text-[11px] text-zinc-500">Ensina o convidado: apontar a câmera, colocar o nome, enviar fotos{interativo ? ', comentar e curtir' : ' e ver o álbum'} — sem baixar app.</p>}
     </div>
   );
 }

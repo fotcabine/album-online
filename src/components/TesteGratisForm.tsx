@@ -54,7 +54,7 @@ export default function TesteGratisForm() {
       }
       setTeste(dados);
       try {
-        setQr(await QRCode.toDataURL(urlAbsoluta(dados.caminhoConvidados), { width: 480, margin: 1 }));
+        setQr(await QRCode.toDataURL(urlAbsoluta(`${dados.caminhoConvidados}?enviar=1`), { width: 480, margin: 1 }));
       } catch { /* QR é bônus; os links já estão na tela */ }
     } catch {
       setErro('Não foi possível abrir o teste agora. Confira a conexão e tente de novo.');
