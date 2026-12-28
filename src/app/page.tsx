@@ -1,11 +1,35 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Image from 'next/image';
 
-export const metadata: Metadata = {
-  title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
-  description:
-    'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. Avulso R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Região dos Lagos.',
-};
+// A página de vendas vive em allmoments.fotcabine.com.br.
+// Em albumonline.fotcabine.com.br (endereço original, onde fica a ADM),
+// a home é só uma página de acesso, sem tabela de preços.
+// Preview da Vercel e localhost mostram a vitrine, para conferência.
+// A home depende do host da requisição, então é renderizada por requisição.
+export const instant = false;
+async function isAlbumOnlineHost(): Promise<boolean> {
+  const host = ((await headers()).get('host') ?? '').toLowerCase();
+  return host.startsWith('albumonline.');
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  if (await isAlbumOnlineHost()) {
+    return {
+      title: 'ALL MOMENTS • Fot Cabine',
+      description:
+        'Acesso ao álbum do seu evento pelo link exclusivo enviado pela Fot Cabine. Área de gestão restrita.',
+      robots: { index: false, follow: false },
+    };
+  }
+  return {
+    metadataBase: new URL('https://allmoments.fotcabine.com.br'),
+    title: 'ALL MOMENTS • Álbum Online Fot Cabine — todos os momentos, reunidos para você',
+    description:
+      'Álbum colaborativo da Fot Cabine: convidados enviam fotos por QR Code, sem baixar app, e você recebe um link com todas as fotos da festa. Avulso R$ 67; no combo com equipamento, R$ 99 com até 40 cards impressos. Região dos Lagos.',
+    alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
+  };
+}
 
 const WHATSAPP =
   'https://wa.me/5521992801818?text=' +
@@ -89,7 +113,62 @@ const faq = [
   },
 ];
 
-export default function RootPage() {
+function AcessoPage() {
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white selection:bg-[#FF6600] selection:text-black flex flex-col">
+      <main className="flex-1 flex items-center justify-center px-6 py-16">
+        <div className="w-full max-w-md text-center">
+          <Image
+            src="/logo-fotcabine-completa.jpg"
+            alt="Fot Cabine — logo completa"
+            width={160}
+            height={160}
+            className="mx-auto w-32 h-32 object-contain rounded-2xl"
+            priority
+          />
+          <h1 className="mt-8 text-4xl font-black leading-none tracking-tight">
+            ALL <span className="text-[#FF6600]">MOMENTS</span>
+          </h1>
+          <p className="mt-3 text-zinc-300">
+            todos os momentos, reunidos para você.
+          </p>
+          <p className="mt-6 text-zinc-400 leading-relaxed">
+            O acesso às fotos do seu evento é pelo{' '}
+            <strong className="text-zinc-200">link exclusivo</strong> enviado pela Fot Cabine
+            (o mesmo do QR Code das mesas). Se você é convidado ou contratante, abra esse link
+            para ver e enviar fotos.
+          </p>
+          <a
+            href="https://allmoments.fotcabine.com.br"
+            className="inline-block mt-8 bg-[#FF6600] hover:bg-[#ff7a26] text-black font-bold px-6 py-3 rounded-full"
+          >
+            Conhecer o ALL MOMENTS
+          </a>
+          <div className="mt-12 border-t border-zinc-900 pt-6">
+            <a
+              href="/painel-gestao-restrito"
+              className="text-sm text-zinc-500 hover:text-[#FF6600]"
+            >
+              Área de gestão (acesso restrito)
+            </a>
+          </div>
+        </div>
+      </main>
+      <footer className="px-6 py-6 border-t border-zinc-900 bg-black text-center text-xs text-zinc-600">
+        Fot Cabine © 2026 • Desde 2014 • Família Teixeira
+      </footer>
+    </div>
+  );
+}
+
+export default async function RootPage() {
+  if (await isAlbumOnlineHost()) {
+    return <AcessoPage />;
+  }
+  return <VitrinePage />;
+}
+
+function VitrinePage() {
   return (
     <div className="min-h-screen bg-zinc-950 text-white selection:bg-[#FF6600] selection:text-black">
       <header className="sticky top-0 z-10 bg-black/95 border-b-4 border-[#FF6600] px-6 py-3 shadow-md">
