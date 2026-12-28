@@ -204,11 +204,11 @@ function AcessoPage() {
       <main className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-md text-center">
           <Image
-            src="/logo-fotcabine-completa.jpg"
+            src="/logo-fundo-preto.png"
             alt="Fot Cabine — logo completa"
             width={160}
             height={160}
-            className="mx-auto w-32 h-32 object-contain rounded-2xl"
+            className="mx-auto w-40 h-auto object-contain"
             priority
           />
           <h1 className="mt-8 text-4xl font-black leading-none tracking-tight">
@@ -574,11 +574,11 @@ function VitrinePage() {
       <footer className="px-6 py-10 border-t border-zinc-900 bg-black">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-zinc-500">
           <Image
-            src="/logo-fotcabine-completa.jpg"
+            src="/logo-fundo-preto.png"
             alt="Fot Cabine — logo completa"
             width={96}
             height={96}
-            className="w-20 h-20 object-contain rounded-xl"
+            className="w-28 h-auto object-contain"
           />
           <div className="text-center md:text-left space-y-1">
             <p>ALL MOMENTS é um serviço da Fot Cabine • Desde 2014 • Família Teixeira</p>
