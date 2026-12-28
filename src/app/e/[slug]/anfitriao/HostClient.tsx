@@ -1,0 +1,140 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { supabase } from '@/lib/supabase';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
+import { Download, Eye, EyeOff, Heart, Loader2, MessageCircle } from 'lucide-react';
+
+const isMessageCard = (p: any) => typeof p.image_url === 'string' && p.image_url.includes('/mensagem-');
+
+export default function HostClient({ slug, token }: { slug: string; token: string }) {
+  const [event, setEvent] = useState<any>(null);
+  const [photos, setPhotos] = useState<any[]>([]);
+  const [comments, setComments] = useState<any[]>([]);
+  const [likes, setLikes] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [denied, setDenied] = useState(false);
+  const [needsMigration, setNeedsMigration] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [filter, setFilter] = useState<'todas' | 'fotos' | 'mensagens'>('todas');
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const { data: eventData } = await supabase.from('events').select('*').eq('slug', slug).maybeSingle();
+        if (!eventData) { setDenied(true); return; }
+        if (!('host_token' in eventData)) { setNeedsMigration(true); setEvent(eventData); return; }
+        if (!eventData.host_token || eventData.host_token !== token) { setDenied(true); return; }
+        setEvent(eventData);
+        const [photosRes, commentsRes, likesRes] = await Promise.all([
+          supabase.from('photos').select('*').eq('event_id', eventData.id).order('created_at', { ascending: false }),
+          supabase.from('photo_comments').select('*').eq('event_id', eventData.id).order('created_at', { ascending: true }),
+          supabase.from('photo_likes').select('*').eq('event_id', eventData.id),
+        ]);
+        setPhotos(photosRes.data || []);
+        if (commentsRes.error || likesRes.error) setNeedsMigration(true);
+        setComments(commentsRes.data || []);
+        setLikes(likesRes.data || []);
+      } finally { setLoading(false); }
+    }
+    load();
+  }, [slug, token]);
+
+  const togglePhotoHidden = async (photo: any) => {
+    const { error } = await supabase.from('photos').update({ hidden: !photo.hidden }).eq('id', photo.id);
+    if (error) { alert('Não foi possível ocultar. A migração do banco já foi aplicada?'); return; }
+    setPhotos((prev) => prev.map((p) => p.id === photo.id ? { ...p, hidden: !p.hidden } : p));
+  };
+
+  const toggleCommentHidden = async (comment: any) => {
+    const { error } = await supabase.from('photo_comments').update({ hidden: !comment.hidden }).eq('id', comment.id);
+    if (error) { alert('Não foi possível ocultar o comentário.'); return; }
+    setComments((prev) => prev.map((c) => c.id === comment.id ? { ...c, hidden: !c.hidden } : c));
+  };
+
+  const downloadAll = async () => {
+    if (!photos.length) return;
+    setDownloading(true);
+    try {
+      const zip = new JSZip();
+      await Promise.all(photos.map(async (photo, i) => {
+        const blob = await (await fetch(photo.image_url)).blob();
+        zip.file(`${isMessageCard(photo) ? 'mensagem' : 'foto'}-${i + 1}.jpg`, blob);
+      }));
+      const lines = comments.map((c) => `${c.guest_name}: ${c.comment}`);
+      if (lines.length) zip.file('comentarios.txt', lines.join('\n'));
+      saveAs(await zip.generateAsync({ type: 'blob' }), `${event?.slug || 'all-moments'}-todas-as-fotos.zip`);
+    } catch { alert('Erro ao baixar as fotos.'); }
+    finally { setDownloading(false); }
+  };
+
+  if (loading) return <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center"><Loader2 className="animate-spin text-[#FF6600]" size={36} /></div>;
+
+  if (denied) return (
+    <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center p-6 text-center">
+      <h2 className="text-xl font-bold mb-2">Link da contratante inválido</h2>
+      <p className="text-zinc-500 text-xs">Confira o link exclusivo enviado pela Fot Cabine.</p>
+    </div>
+  );
+
+  const visible = photos.filter((p) => filter === 'todas' || (filter === 'mensagens' ? isMessageCard(p) : !isMessageCard(p)));
+  const likeCount = (id: string) => likes.filter((l) => l.photo_id === id).length;
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white">
+      <header className="bg-black/90 border-b-4 border-[#FF6600] px-6 py-4">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <Image src="/logo-fundo-preto.png" alt="FotCabine" width={140} height={45} className="h-9 w-auto object-contain" priority />
+          <span className="text-xs text-[#FF6600] font-mono uppercase tracking-wider">Área da contratante</span>
+        </div>
+      </header>
+      <main className="max-w-6xl mx-auto px-4 py-8">
+        <h1 className="text-2xl md:text-4xl font-serif font-bold text-center">{event?.title}</h1>
+        <p className="text-center text-sm text-zinc-400 mt-2">
+          {photos.filter((p) => !isMessageCard(p)).length} fotos • {photos.filter(isMessageCard).length} mensagens • {comments.length} comentários • {likes.length} curtidas
+        </p>
+        {needsMigration && (
+          <p className="mt-4 text-center text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+            Curtidas, comentários e moderação aguardam a atualização do banco de dados pela Fot Cabine.
+          </p>
+        )}
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button onClick={downloadAll} disabled={downloading || !photos.length} className="inline-flex items-center gap-2 bg-[#FF6600] hover:bg-[#E65C00] px-6 py-3 rounded-full font-semibold text-sm cursor-pointer disabled:opacity-40">
+            <Download size={16} /> {downloading ? 'Baixando...' : `Baixar tudo (${photos.length})`}
+          </button>
+          {(['todas', 'fotos', 'mensagens'] as const).map((f) => (
+            <button key={f} onClick={() => setFilter(f)} className={`px-5 py-3 rounded-full text-sm font-semibold cursor-pointer border ${filter === f ? 'bg-white text-black border-white' : 'bg-zinc-900 border-zinc-700'}`}>
+              {f === 'todas' ? 'Tudo' : f === 'fotos' ? 'Fotos' : 'Mensagens'}
+            </button>
+          ))}
+        </div>
+        <section className="mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+          {visible.map((p) => (
+            <article key={p.id} className={`bg-zinc-900 border rounded-2xl overflow-hidden ${p.hidden ? 'border-red-500/50 opacity-60' : 'border-zinc-800'}`}>
+              <img src={p.image_url} alt={isMessageCard(p) ? 'Mensagem de convidado' : 'Foto do evento'} className="aspect-square w-full object-cover" loading="lazy" />
+              <div className="p-3 space-y-2">
+                <p className="text-xs text-zinc-400">{isMessageCard(p) ? '💬 Mensagem de ' : 'Foto de '}<strong className="text-white">{p.guest_name || 'Convidado'}</strong></p>
+                <p className="text-xs text-zinc-400 inline-flex items-center gap-1"><Heart size={12} className="text-[#FF6600]" /> {likeCount(p.id)} curtidas</p>
+                {comments.filter((c) => c.photo_id === p.id).map((c) => (
+                  <div key={c.id} className={`flex items-start justify-between gap-2 text-xs ${c.hidden ? 'opacity-50 line-through' : ''}`}>
+                    <p><strong className="text-[#FF6600]">{c.guest_name}:</strong> {c.comment}</p>
+                    <button onClick={() => toggleCommentHidden(c)} className="shrink-0 text-zinc-400 hover:text-white cursor-pointer" title={c.hidden ? 'Mostrar comentário' : 'Ocultar comentário'}>
+                      {c.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                  </div>
+                ))}
+                <button onClick={() => togglePhotoHidden(p)} className="w-full inline-flex items-center justify-center gap-2 bg-zinc-800 hover:bg-zinc-700 rounded-xl py-2 text-xs font-semibold cursor-pointer">
+                  {p.hidden ? <><Eye size={14} /> Mostrar na galeria</> : <><EyeOff size={14} /> Ocultar da galeria</>}
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+        {visible.length === 0 && <p className="text-center text-zinc-500 mt-16 text-sm inline-flex items-center gap-2 w-full justify-center"><MessageCircle size={16} /> Nada por aqui ainda.</p>}
+      </main>
+      <footer className="py-5 text-xs text-zinc-500 border-t border-zinc-900 text-center">FotCabine • ALL MOMENTS — todos os momentos, reunidos para você</footer>
+    </div>
+  );
+}
