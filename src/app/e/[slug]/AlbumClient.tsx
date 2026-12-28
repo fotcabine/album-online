@@ -131,24 +131,34 @@ export default function AlbumClient({ slug }: { slug: string }) {
     };
   }, [event?.id]);
 
-  // Desafios Surpresa: a cada 20 uploads, um único convidado é o escolhido.
-  // A reivindicação é atômica no banco (RPC claim_desafio com lock na linha
-  // do evento): vários aparelhos abrindo ao mesmo tempo, só um recebe.
-  // Sem a migration aplicada, a RPC não existe e nada acontece (sem erro
+  // Desafios Surpresa: surpresa aleatória (gatilhos internos no banco,
+  // nunca exibidos). A reivindicação é atômica (RPC claim_desafio com lock
+  // na linha do evento): vários aparelhos ao mesmo tempo, só um escolhido.
+  // Tenta ao abrir, quando o feed muda e a cada 45s, porque gatilhos de
+  // tempo/comportamento podem armar com a galeria aberta. Sem a migration
+  // complementar aplicada, a RPC nova não existe e nada acontece (sem erro
   // para o convidado).
   useEffect(() => {
-    if (!event?.id || loading || desafioTentadoRef.current) return;
-    desafioTentadoRef.current = true;
-    (async () => {
+    if (!event?.id || loading || desafio) return;
+    let cancelado = false;
+    const tentar = async () => {
+      if (desafioTentadoRef.current) return;
+      desafioTentadoRef.current = true;
       try {
         const { data, error } = await supabase.rpc('claim_desafio', {
           p_event_id: event.id,
           p_candidates: candidatosDesafio(event.title || ''),
+          p_guest_name: guestName.trim() || null,
+          p_guest_key: guestKey || null,
         });
-        if (!error && typeof data === 'string' && data) setDesafio(data);
+        if (!cancelado && !error && typeof data === 'string' && data) setDesafio(data);
       } catch { /* sem desafios neste álbum: feed segue normal */ }
-    })();
-  }, [event?.id, event?.title, loading]);
+      finally { desafioTentadoRef.current = false; }
+    };
+    tentar();
+    const timer = setInterval(tentar, 45000);
+    return () => { cancelado = true; clearInterval(timer); };
+  }, [event?.id, event?.title, loading, desafio, guestName, guestKey, photos.length, likes.length, comments.length]);
 
   const aceitarDesafio = () => {
     if (!event || !desafio) return;
