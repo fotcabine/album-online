@@ -1,0 +1,295 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
+import { saveAs } from 'file-saver';
+import {
+  CalendarDays,
+  Check,
+  Copy,
+  Download,
+  ImagePlus,
+  Link2,
+  Loader2,
+  QrCode,
+  Save,
+  Sparkles,
+} from 'lucide-react';
+import { gerarCardsMesasPdf } from '@/lib/cardsMesas';
+import { ehEventoTeste } from '@/lib/teste';
+
+interface Props {
+  event: any;
+  slug: string;
+  token: string;
+  onUpdated: (event: any) => void;
+}
+
+export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Props) {
+  const [titulo, setTitulo] = useState(event?.title || '');
+  const [dataEvento, setDataEvento] = useState(String(event?.event_date || '').slice(0, 10));
+  const [foto, setFoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(event?.bg_image_url || null);
+  const [qr, setQr] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [gerandoCards, setGerandoCards] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const albumUrl = useMemo(() => {
+    if (typeof window === 'undefined') return `https://albumonline.fotcabine.com.br/e/${slug}`;
+    return `${window.location.origin}/e/${slug}`;
+  }, [slug]);
+
+  useEffect(() => {
+    setTitulo(event?.title || '');
+    setDataEvento(String(event?.event_date || '').slice(0, 10));
+    setPreview(event?.bg_image_url || null);
+  }, [event?.id, event?.title, event?.event_date, event?.bg_image_url]);
+
+  useEffect(() => {
+    QRCode.toDataURL(albumUrl, {
+      width: 640,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#000000', light: '#ffffff' },
+    })
+      .then(setQr)
+      .catch(() => setQr(''));
+  }, [albumUrl]);
+
+  useEffect(() => {
+    if (!foto) return;
+    const url = URL.createObjectURL(foto);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [foto]);
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    setErro(null);
+    setMensagem(null);
+    try {
+      const form = new FormData();
+      form.set('slug', slug);
+      form.set('token', token);
+      form.set('titulo', titulo);
+      form.set('dataEvento', dataEvento);
+      if (foto) form.set('fotoFundo', foto);
+
+      const resposta = await fetch('/api/evento/personalizar', {
+        method: 'POST',
+        body: form,
+      });
+      const dados = await resposta.json().catch(() => ({}));
+      if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível salvar.');
+
+      onUpdated({ ...event, ...dados.evento });
+      setFoto(null);
+      setMensagem('Álbum personalizado! A foto de fundo também será a capa do PDF.');
+    } catch (err: any) {
+      setErro(err?.message || 'Não foi possível salvar a personalização.');
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const copiarLink = async () => {
+    await navigator.clipboard.writeText(albumUrl);
+    setCopiado(true);
+    window.setTimeout(() => setCopiado(false), 2000);
+  };
+
+  const baixarQr = () => {
+    if (!qr) return;
+    const a = document.createElement('a');
+    a.href = qr;
+    a.download = `all-moments-${slug}-qrcode.png`;
+    a.click();
+  };
+
+  const baixarCards = async () => {
+    setGerandoCards(true);
+    setErro(null);
+    try {
+      const blob = await gerarCardsMesasPdf({
+        titulo: titulo || event?.title || 'Nosso evento',
+        dataEvento,
+        albumUrl,
+        fotoFundoUrl: preview,
+        logoUrl: '/logo-fotcabine-transparente.png',
+        marcaDagua: ehEventoTeste(event),
+      });
+      saveAs(blob, `all-moments-${slug}-cards-das-mesas.pdf`);
+      setMensagem(
+        ehEventoTeste(event)
+          ? 'Cards gerados com marca d’água do teste. No plano contratado, eles saem limpos.'
+          : 'Cards das mesas gerados: 4 por folha A4, prontos para imprimir e cortar.',
+      );
+    } catch {
+      setErro('Não foi possível gerar os cards agora. Tente novamente.');
+    } finally {
+      setGerandoCards(false);
+    }
+  };
+
+  return (
+    <section className="mt-8 overflow-hidden rounded-3xl border border-[#FF6600]/40 bg-zinc-900 text-left shadow-2xl">
+      <div className="border-b border-zinc-800 bg-black/40 px-5 py-5 md:px-7">
+        <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#FF6600]">
+          <Sparkles size={15} /> Personalizar meu álbum
+        </p>
+        <h2 className="mt-2 text-xl font-bold text-white md:text-2xl">
+          Deixe o álbum com a cara da sua festa
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-400">
+          A foto de fundo aparece no álbum dos convidados e também vira a capa do
+          álbum de recados em PDF. Os cards das mesas são criados automaticamente
+          pelo sistema a partir destas informações.
+        </p>
+      </div>
+
+      <div className="grid gap-0 lg:grid-cols-[1.15fr_0.85fr]">
+        <form onSubmit={salvar} className="space-y-5 px-5 py-6 md:px-7">
+          <div>
+            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-zinc-400">
+              Título ou nomes do evento
+            </label>
+            <input
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+              maxLength={80}
+              required
+              placeholder="Ex.: Ana & Pedro"
+              className="w-full rounded-xl border border-zinc-700 bg-black px-4 py-3 text-sm text-white outline-none transition focus:border-[#FF6600]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-zinc-400">
+              <CalendarDays size={14} className="text-[#FF6600]" /> Data exibida no álbum
+            </label>
+            <input
+              type="date"
+              value={dataEvento}
+              onChange={(e) => setDataEvento(e.target.value)}
+              required
+              className="w-full rounded-xl border border-zinc-700 bg-black px-4 py-3 text-sm text-white outline-none transition focus:border-[#FF6600] [color-scheme:dark]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-zinc-400">
+              <ImagePlus size={14} className="text-[#FF6600]" /> Foto de fundo e capa do PDF
+            </label>
+            <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-black">
+              {preview ? (
+                <img
+                  src={preview}
+                  alt="Prévia da foto de fundo do álbum"
+                  className="h-44 w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-36 items-center justify-center bg-gradient-to-br from-zinc-900 via-black to-[#FF6600]/30 px-6 text-center text-sm text-zinc-400">
+                  Envie uma foto dos noivos, da debutante, do aniversariante ou da empresa.
+                </div>
+              )}
+              <label className="flex cursor-pointer items-center justify-center gap-2 bg-zinc-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800">
+                <ImagePlus size={16} className="text-[#FF6600]" />
+                {preview ? 'Trocar foto de fundo' : 'Enviar foto de fundo'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => setFoto(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+            <p className="mt-1.5 text-xs text-zinc-500">JPG, PNG ou WebP, até 8 MB.</p>
+          </div>
+
+          {erro && (
+            <p className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
+              {erro}
+            </p>
+          )}
+          {mensagem && (
+            <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-200">
+              {mensagem}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={salvando}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FF6600] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#E65C00] disabled:opacity-50 sm:w-auto"
+          >
+            {salvando ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+            {salvando ? 'Salvando...' : 'Salvar personalização'}
+          </button>
+        </form>
+
+        <aside className="border-t border-zinc-800 bg-black/30 px-5 py-6 md:px-7 lg:border-l lg:border-t-0">
+          <h3 className="inline-flex items-center gap-2 text-base font-bold text-white">
+            <QrCode size={18} className="text-[#FF6600]" /> QR Code dos convidados
+          </h3>
+          <p className="mt-1 text-sm leading-relaxed text-zinc-400">
+            Este QR Code abre o álbum para enviar fotos, navegar, comentar e curtir.
+          </p>
+
+          {qr && (
+            <img
+              src={qr}
+              alt="QR Code do álbum dos convidados"
+              className="mx-auto mt-5 h-44 w-44 rounded-2xl bg-white p-2"
+            />
+          )}
+
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-zinc-800 bg-black px-3 py-2.5">
+            <Link2 size={15} className="shrink-0 text-[#FF6600]" />
+            <span className="min-w-0 flex-1 truncate text-xs text-zinc-300">{albumUrl}</span>
+            <button
+              type="button"
+              onClick={copiarLink}
+              className="shrink-0 cursor-pointer text-zinc-300 transition hover:text-white"
+              title="Copiar link do álbum"
+            >
+              {copiado ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
+            </button>
+          </div>
+
+          <div className="mt-4 grid gap-2.5">
+            <button
+              type="button"
+              onClick={baixarQr}
+              disabled={!qr}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-zinc-700 px-5 py-3 text-sm font-semibold text-white transition hover:border-[#FF6600] disabled:opacity-40"
+            >
+              <Download size={16} /> Baixar QR Code
+            </button>
+            <button
+              type="button"
+              onClick={baixarCards}
+              disabled={gerandoCards}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-black transition hover:bg-zinc-200 disabled:opacity-50"
+            >
+              {gerandoCards ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Download size={16} />
+              )}
+              {gerandoCards ? 'Criando cards...' : 'Baixar cards das mesas (PDF)'}
+            </button>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+            PDF A4 com 4 cards 10x15 e marcas de corte. A arte usa sua foto, título,
+            data e QR Code no modelo preto e laranja da Fot Cabine.
+            {ehEventoTeste(event) ? ' No teste, os cards levam marca d’água discreta.' : ''}
+          </p>
+        </aside>
+      </div>
+    </section>
+  );
+}
