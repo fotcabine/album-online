@@ -9,6 +9,7 @@ import SeloDesafio from '@/components/SeloDesafio';
 import TesteEncerrado from '@/components/TesteEncerrado';
 import UploadClient from './upload/UploadClient';
 import { MENSAGEM_ANFITRIA_PADRAO } from '@/lib/mensagemAnfitria';
+import { posicaoCapaCss, posicaoCapaDe } from '@/lib/fotoCapa';
 import { ehEventoTeste, fotosReais, limiteFotosTeste, testeExpirado } from '@/lib/teste';
 import {
   Heart,
@@ -404,8 +405,8 @@ export default function AlbumClient({ slug }: { slug: string }) {
     <div className="min-h-screen bg-zinc-950 text-white relative overflow-x-hidden flex flex-col justify-between">
       {event.bg_image_url && (
         <div
-          className="fixed inset-0 bg-cover bg-center bg-no-repeat pointer-events-none opacity-20 filter saturate-50 contrast-125 z-0"
-          style={{ backgroundImage: `url('${event.bg_image_url}')` }}
+          className="fixed inset-0 bg-cover bg-no-repeat pointer-events-none opacity-20 filter saturate-50 contrast-125 z-0"
+          style={{ backgroundImage: `url('${event.bg_image_url}')`, backgroundPosition: posicaoCapaCss(posicaoCapaDe(event)) }}
         />
       )}
 
@@ -434,7 +435,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
           <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/95 shadow-2xl">
             {event.bg_image_url ? (
               <div className="relative">
-                <img src={event.bg_image_url} alt={`Foto de ${event.title}`} className="h-64 w-full object-cover sm:h-80" />
+                <img src={event.bg_image_url} alt={`Foto de ${event.title}`} className="h-64 w-full object-cover sm:h-80" style={{ objectPosition: posicaoCapaCss(posicaoCapaDe(event)) }} />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 px-5 pb-4 text-center">
                   <h1 className="font-serif text-3xl font-bold tracking-wide text-white drop-shadow md:text-4xl">{event.title}</h1>
