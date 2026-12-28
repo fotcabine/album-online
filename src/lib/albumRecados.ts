@@ -113,6 +113,9 @@ export async function gerarAlbumRecadosPdf(opts: {
   // noivos, debutante, aniversariante ou logo do corporativo.
   capaUrl?: string | null;
   carregarImagem?: ImageLoader;
+  // Teste grátis: marca d'água Fot Cabine em todas as páginas.
+  // Evento pago sai sem marca d'água.
+  marcaDagua?: boolean;
 }): Promise<Blob> {
   const { default: jsPDF } = await import('jspdf');
   const carregar = opts.carregarImagem || carregarImagemNavegador;
@@ -396,6 +399,48 @@ export async function gerarAlbumRecadosPdf(opts: {
   pdf.setTextColor(...CINZA);
   pdf.text('allmoments.fotcabine.com.br', W / 2, 208, { align: 'center' });
   rodape();
+
+  // Marca d'água do teste grátis: logo Fot Cabine diagonal e repetida,
+  // translúcida, em TODAS as páginas (capa, fotos, recados e
+  // contracapa), sem cobrir o conteúdo. Sem logo carregada, texto.
+  if (opts.marcaDagua) {
+    const g = pdf as unknown as {
+      GState: new (o: { opacity: number }) => unknown;
+      setGState: (s: unknown) => void;
+    };
+    const totalPaginas = pdf.getNumberOfPages();
+    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
+      pdf.setPage(pagina);
+      g.setGState(new g.GState({ opacity: 0.13 }));
+      if (logo) {
+        const lw = 86;
+        const lh = (logo.height / logo.width) * lw;
+        for (const cy of [52, 148, 244]) {
+          pdf.addImage(
+            logo.dataUrl,
+            formatoImg(logo),
+            (W - lw) / 2,
+            cy - lh / 2,
+            lw,
+            lh,
+            undefined,
+            'FAST',
+            -24,
+          );
+        }
+      }
+      pdf.setTextColor(...LARANJA);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(15);
+      for (const cy of [100, 196]) {
+        pdf.text('ALL MOMENTS • TESTE GRÁTIS • FOT CABINE', W / 2, cy, {
+          align: 'center',
+          angle: 24,
+        });
+      }
+      g.setGState(new g.GState({ opacity: 1 }));
+    }
+  }
 
   return pdf.output('blob');
 }
