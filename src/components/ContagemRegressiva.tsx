@@ -54,10 +54,10 @@ export default function ContagemRegressiva() {
       <main className="flex-1 flex items-center justify-center px-6 py-14">
         <div className="w-full max-w-2xl text-center">
           <Image
-            src="/logo-fotcabine-transparente.png"
+            src="/logo-fundo-preto.png"
             alt="Fot Cabine — logo completa"
-            width={900}
-            height={714}
+            width={320}
+            height={225}
             className="mx-auto w-44 sm:w-56 h-auto object-contain"
             priority
           />

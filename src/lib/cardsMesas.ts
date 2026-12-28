@@ -15,6 +15,8 @@
 
 import QRCode from 'qrcode';
 import { carregarImagemNavegador, type ImageLoader, type LoadedImage } from './albumRecados';
+import { deslocamentoCover, type PosicaoFotoCapa } from './fotoCapa';
+import { LOGO_FUNDO_CLARO, LOGO_FUNDO_ESCURO } from './logos';
 
 export type ModeloCard =
   | 'preto-laranja' | 'claro-elegante' | 'foto-cheia' | 'minimalista'
@@ -90,6 +92,9 @@ export interface CardsMesasOpts {
   dataEvento?: string | null;
   albumUrl: string;
   fotoFundoUrl?: string | null;
+  /** Ponto focal da foto de capa (0–100); padrão centro-superior 50/30. */
+  fotoPosicao?: Partial<PosicaoFotoCapa> | null;
+  /** @deprecated logos clara/escura sem fundo são carregadas pelo sistema. */
   logoUrl?: string;
   marcaDagua?: boolean;
   tipoPasso?: TipoPassoCard;
@@ -138,9 +143,13 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
   const { default: jsPDF } = await import('jspdf');
   const carregar = opts.carregarImagem || carregarImagemNavegador;
 
-  const [foto, logo, qrDataUrl] = await Promise.all([
+  // Logos PNG sem fundo enviadas por Felipe (28/12/2026 às 18:53):
+  // letras pretas para cards claros, letras brancas para escuros —
+  // sem caixa preta atrás nos modelos de convite.
+  const [foto, logoClara, logoEscura, qrDataUrl] = await Promise.all([
     opts.fotoFundoUrl ? carregar(opts.fotoFundoUrl) : Promise.resolve(null),
-    carregar(opts.logoUrl || '/logo-fotcabine-transparente.png'),
+    carregar(LOGO_FUNDO_CLARO),
+    carregar(LOGO_FUNDO_ESCURO),
     QRCode.toDataURL(opts.albumUrl, {
       width: 900,
       margin: 1,
@@ -194,13 +203,15 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.rect(x, y, w, h, null);
     pdf.clip();
     pdf.discardPath();
-    pdf.addImage(img.dataUrl, formatoImg(img), x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+    const { dx, dy } = deslocamentoCover(w, h, iw, ih, opts.fotoPosicao);
+    pdf.addImage(img.dataUrl, formatoImg(img), x + dx, y + dy, iw, ih);
     pdf.restoreGraphicsState();
   };
 
-  const marcaDagua = (x: number, y: number, corTexto: [number,number,number] = BRANCO) => {
+  const marcaDagua = (x: number, y: number, corTexto: [number,number,number] = BRANCO, escuro = false) => {
     if (!opts.marcaDagua) return;
     opacidade(0.16);
+    const logo = escuro ? logoEscura : logoClara;
     if (logo) {
       const lw = 58;
       const lh = (logo.height / logo.width) * lw;
@@ -266,7 +277,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     );
 
     // Marca d'água atrás do QR: visível no card, sem prejudicar a leitura.
-    marcaDagua(x, y);
+    marcaDagua(x, y, BRANCO, true);
 
     // QR em placa branca para leitura rápida mesmo com pouca luz.
     const qr = 44;
@@ -283,10 +294,10 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
       align: 'center',
     });
 
-    if (logo) {
+    if (logoEscura) {
       const lw = 24;
-      const lh = (logo.height / logo.width) * lw;
-      pdf.addImage(logo.dataUrl, formatoImg(logo), x + (cardW - lw) / 2, y + 121.5, lw, lh);
+      const lh = (logoEscura.height / logoEscura.width) * lw;
+      pdf.addImage(logoEscura.dataUrl, formatoImg(logoEscura), x + (cardW - lw) / 2, y + 121.5, lw, lh);
     }
 
     pdf.setTextColor(161, 161, 170);
@@ -311,20 +322,13 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.addImage(qrDataUrl, 'PNG', qrX, qrY, qr, qr);
   };
 
-  // Logo completa original como assinatura discreta no rodapé dos
-  // modelos de convite: selo preto mínimo, arte sem alteração.
+  // Logo sem fundo para fundo claro (letras pretas), assinatura
+  // discreta no rodapé dos modelos de convite — sem caixa atrás.
   const faixaLogo = (x: number, y: number) => {
-    const seloW = 21;
-    const seloH = 12.5;
-    const seloX = x + (cardW - seloW) / 2;
-    const seloY = y + cardH - seloH - 2.6;
-    pdf.setFillColor(...PRETO);
-    pdf.roundedRect(seloX, seloY, seloW, seloH, 1.6, 1.6, 'F');
-    if (logo) {
-      const lw = 13.5;
-      const lh = (logo.height / logo.width) * lw;
-      pdf.addImage(logo.dataUrl, formatoImg(logo), x + (cardW - lw) / 2, seloY + (seloH - lh) / 2, lw, lh);
-    }
+    if (!logoClara) return;
+    const lw = 17;
+    const lh = (logoClara.height / logoClara.width) * lw;
+    pdf.addImage(logoClara.dataUrl, formatoImg(logoClara), x + (cardW - lw) / 2, y + cardH - lh - 2.8, lw, lh);
   };
 
   const tituloCentral = (x: number, yTitulo: number, cor: [number,number,number], fonte = 'helvetica') => {
@@ -581,7 +585,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setFontSize(10.5);
     const linhas = pdf.splitTextToSize(instrucao, cardW - 20);
     pdf.text(linhas, x + cardW / 2, cursor + 4, { align: 'center', lineHeightFactor: 1.12 });
-    marcaDagua(x, y, t.escuro ? BRANCO : t.destaque);
+    marcaDagua(x, y, t.escuro ? BRANCO : t.destaque, !!t.escuro);
     pdf.setTextColor(...t.suave);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.6);
@@ -665,9 +669,9 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
   };
   const logoRodapePasso = (x:number, y:number, escuro?:boolean) => {
     if (!escuro) return faixaLogo(x,y);
-    if (logo) {
-      const lw=17, lh=(logo.height/logo.width)*lw;
-      pdf.addImage(logo.dataUrl, formatoImg(logo), x+(cardW-lw)/2, y+cardH-lh-3.4, lw, lh);
+    if (logoEscura) {
+      const lw=17, lh=(logoEscura.height/logoEscura.width)*lw;
+      pdf.addImage(logoEscura.dataUrl, formatoImg(logoEscura), x+(cardW-lw)/2, y+cardH-lh-3.4, lw, lh);
     }
   };
   const desenharPassoAPasso = (x:number, y:number) => {
@@ -699,7 +703,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setTextColor(...t.destaque); pdf.setFont('times','italic'); pdf.setFontSize(9.2);
     pdf.text(pdf.splitTextToSize(modelo.subtitulo, cardW-22), x+cardW/2, y+33.5, {align:'center', lineHeightFactor:1.12});
 
-    marcaDagua(x,y,t.escuro?BRANCO:t.destaque);
+    marcaDagua(x,y,t.escuro?BRANCO:t.destaque, !!t.escuro);
     if (t.camera) {
       // Câmera desenhada em linha, QR dentro da lente (referência 16:49).
       pdf.setTextColor(...t.texto); pdf.setFont('times','bold'); pdf.setFontSize(10.5);

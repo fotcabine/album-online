@@ -10,6 +10,9 @@
 // balão/etiqueta de local sobre a imagem — não existe campo de local
 // preenchido por ninguém. Sobre a foto, só o selo discreto de desafio.
 
+import { deslocamentoCover, type PosicaoFotoCapa } from './fotoCapa';
+import { LOGO_FUNDO_ESCURO } from './logos';
+
 export interface AlbumPhoto {
   id: string;
   image_url: string;
@@ -112,6 +115,8 @@ export async function gerarAlbumRecadosPdf(opts: {
   // Mesma foto de fundo da página do álbum (events.bg_image_url):
   // noivos, debutante, aniversariante ou logo do corporativo.
   capaUrl?: string | null;
+  /** Ponto focal da foto de capa (0–100); padrão centro-superior 50/30. */
+  capaPosicao?: Partial<PosicaoFotoCapa> | null;
   carregarImagem?: ImageLoader;
   // Teste grátis: marca d'água Fot Cabine em todas as páginas.
   // Evento pago sai sem marca d'água.
@@ -178,14 +183,16 @@ export async function gerarAlbumRecadosPdf(opts: {
   // com véu escuro para o texto ler bem. Sem foto de capa, fundo preto.
   // Sem contadores de fotos/mensagens/recados (pedido de Felipe).
   const capa = opts.capaUrl ? await carregar(opts.capaUrl) : null;
-  const logo = opts.logoUrl ? await carregar(opts.logoUrl) : null;
+  // Páginas do álbum são pretas: logo sem fundo de letras brancas.
+  const logo = await carregar(opts.logoUrl || LOGO_FUNDO_ESCURO);
   if (capa) {
     pdf.setFillColor(...PRETO);
     pdf.rect(0, 0, W, H, 'F');
     const escala = Math.max(W / capa.width, H / capa.height);
     const iw = capa.width * escala;
     const ih = capa.height * escala;
-    pdf.addImage(capa.dataUrl, formatoImg(capa), (W - iw) / 2, (H - ih) / 2, iw, ih);
+    const { dx, dy } = deslocamentoCover(W, H, iw, ih, opts.capaPosicao);
+    pdf.addImage(capa.dataUrl, formatoImg(capa), dx, dy, iw, ih);
     // Véu escuro sobre a foto inteira + reforço na faixa do texto.
     const g = pdf as unknown as {
       GState: new (o: { opacity: number }) => unknown;

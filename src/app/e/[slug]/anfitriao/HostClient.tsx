@@ -7,6 +7,7 @@ import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { BookOpen, Download, Eye, EyeOff, Heart, Loader2, MessageCircle } from 'lucide-react';
 import { gerarAlbumRecadosPdf } from '@/lib/albumRecados';
+import { posicaoCapaDe } from '@/lib/fotoCapa';
 import { temRecursosInterativos } from '@/lib/planos';
 import TesteEncerrado from '@/components/TesteEncerrado';
 import PersonalizarAlbum from '@/components/PersonalizarAlbum';
@@ -106,8 +107,9 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
         photos,
         comments,
         likes,
-        logoUrl: '/logo-fotcabine-transparente.png',
+        logoUrl: '/logo-fundo-preto.png',
         capaUrl: event?.bg_image_url || null,
+        capaPosicao: posicaoCapaDe(event),
         // No teste grátis, o álbum virtual sai com marca d'água Fot
         // Cabine em todas as páginas; evento pago sai limpo.
         marcaDagua: ehEventoTeste(event),
