@@ -10,6 +10,7 @@ interface Props {
   titulo: string;
   dataEvento?: string | null;
   fotoFundoUrl?: string | null;
+  fotoPosicao?: { x: number; y: number } | null;
   qrUrl?: string;
   valor?: ModeloCard;
   onChange?: (modelo: ModeloCard) => void;
@@ -34,11 +35,12 @@ function dataCurta(dataEvento?: string | null): string {
 }
 
 // Miniatura fiel ao modelo, montada com os dados atuais do evento.
-function Miniatura({ modelo, titulo, data, foto, qr }: {
+function Miniatura({ modelo, titulo, data, foto, fotoPosicao, qr }: {
   modelo: ModeloCard;
   titulo: string;
   data: string;
   foto?: string | null;
+  fotoPosicao?: { x: number; y: number } | null;
   qr?: string;
 }) {
   const qrImg = qr ? (
@@ -46,15 +48,14 @@ function Miniatura({ modelo, titulo, data, foto, qr }: {
   ) : (
     <div className="flex h-12 w-12 items-center justify-center bg-white text-[8px] font-bold text-black">QR</div>
   );
+  // Logos sem fundo: letras brancas no modelo escuro, letras pretas
+  // nos modelos claros — sem caixa preta atrás (Felipe, 18:53).
   const logo = (
-    <img src="/logo-fotcabine-transparente.png" alt="" className="h-4 object-contain" />
+    <img src="/logo-fundo-preto.png" alt="" className="h-4 object-contain" />
   );
-  // Assinatura discreta nos modelos de convite: selo preto mínimo.
   const seloLogo = (
     <div className="mt-auto flex justify-center pb-1">
-      <span className="flex rounded-[3px] bg-black px-1.5 py-0.5">
-        <img src="/logo-fotcabine-transparente.png" alt="" className="h-3 object-contain" />
-      </span>
+      <img src="/logo-fundo-branco.png" alt="" className="h-4 object-contain" />
     </div>
   );
 
@@ -104,7 +105,7 @@ function Miniatura({ modelo, titulo, data, foto, qr }: {
       <div className="flex h-full flex-col items-center bg-[#FCF9F3] px-2 pt-2 text-center">
         <div className="flex w-full flex-1 flex-col items-center border border-[#B08D57] px-1.5 pt-1.5">
           {foto ? (
-            <img src={foto} alt="" className="h-10 w-full border border-[#B08D57] object-cover" />
+            <img src={foto} alt="" className="h-10 w-full border border-[#B08D57] object-cover" style={{ objectPosition: `${fotoPosicao?.x ?? 50}% ${fotoPosicao?.y ?? 30}%` }} />
           ) : (
             <div className="h-10 w-full border border-[#B08D57] bg-[#F3ECE0]" />
           )}
@@ -155,6 +156,7 @@ export default function SeletorModeloCards({
   titulo,
   dataEvento,
   fotoFundoUrl,
+  fotoPosicao,
   qrUrl,
   valor,
   onChange,
@@ -201,6 +203,7 @@ export default function SeletorModeloCards({
                   titulo={titulo || 'Nosso evento'}
                   data={dataCurta(dataEvento)}
                   foto={fotoFundoUrl}
+                  fotoPosicao={fotoPosicao}
                   qr={qrUrl}
                 />
               </div>
@@ -280,9 +283,11 @@ export function SeletorPassoCards({ chaveEvento, titulo, qrUrl, valor, onChange,
                 </ol>
                 {qrUrl ? <img src={qrUrl} alt="" className="mt-1.5 h-9 w-9 bg-white p-0.5" /> :
                   <div className="mt-1.5 flex h-9 w-9 items-center justify-center bg-white text-[7px] font-bold text-black">QR</div>}
-                <span className="mt-auto flex rounded-[3px] bg-black px-1.5 py-0.5">
-                  <img src="/logo-fotcabine-transparente.png" alt="" className="h-2.5 object-contain" />
-                </span>
+                <img
+                  src={m.id === 'escuro-elegante' || m.id === 'azul-simples' ? '/logo-fundo-preto.png' : '/logo-fundo-branco.png'}
+                  alt=""
+                  className="mt-auto h-3.5 object-contain"
+                />
               </div>
               <span className="flex items-start gap-1 bg-zinc-900 px-2 py-1.5">
                 {ativo && <Check size={12} className="mt-0.5 shrink-0 text-[#FF6600]" />}

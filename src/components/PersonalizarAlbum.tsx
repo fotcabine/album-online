@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { saveAs } from 'file-saver';
 import {
@@ -20,6 +20,7 @@ import { temRecursosInterativos } from '@/lib/planos';
 import SeletorModeloCards, { SeletorPassoCards, lerModeloCard, lerTipoPasso } from './SeletorModeloCards';
 import { ehEventoTeste } from '@/lib/teste';
 import { LIMITE_MENSAGEM_ANFITRIA, MENSAGEM_ANFITRIA_PADRAO } from '@/lib/mensagemAnfitria';
+import { posicaoCapaCss, posicaoCapaDe } from '@/lib/fotoCapa';
 
 interface Props {
   event: any;
@@ -34,6 +35,10 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
   const [mensagemAnfitria, setMensagemAnfitria] = useState(event?.host_message || '');
   const [foto, setFoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(event?.bg_image_url || null);
+  // Ponto focal da capa (Felipe, 28/12/2026 às 18:53): arrastar a
+  // foto ou usar os controles; vale para álbum, cards e capa do PDF.
+  const [posCapa, setPosCapa] = useState(() => posicaoCapaDe(event));
+  const arrastoRef = useRef<{ x: number; y: number; posX: number; posY: number; w: number; h: number } | null>(null);
   const [qr, setQr] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [gerandoCards, setGerandoCards] = useState(false);
@@ -55,7 +60,8 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
     setDataEvento(String(event?.event_date || '').slice(0, 10));
     setMensagemAnfitria(event?.host_message || '');
     setPreview(event?.bg_image_url || null);
-  }, [event?.id, event?.title, event?.event_date, event?.bg_image_url, event?.host_message]);
+    setPosCapa(posicaoCapaDe(event));
+  }, [event?.id, event?.title, event?.event_date, event?.bg_image_url, event?.host_message, event?.bg_position_x, event?.bg_position_y]);
 
   useEffect(() => { setModeloCard(lerModeloCard(slug)); setTipoPasso(lerTipoPasso(slug)); }, [slug]);
 
@@ -94,6 +100,8 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
       form.set('titulo', titulo);
       form.set('dataEvento', dataEvento);
       form.set('mensagemAnfitria', mensagemAnfitria.trim());
+      form.set('bgPositionX', String(posCapa.x));
+      form.set('bgPositionY', String(posCapa.y));
       if (foto) form.set('fotoFundo', foto);
 
       const resposta = await fetch('/api/evento/personalizar', {
@@ -105,9 +113,11 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
 
       onUpdated({ ...event, ...dados.evento });
       setFoto(null);
-      setMensagem(dados.mensagemSalva === false
-        ? 'Álbum personalizado! A mensagem para os convidados entra assim que a atualização do banco for aplicada.'
-        : 'Álbum personalizado! A foto de fundo também será a capa do PDF.');
+      setMensagem(
+        dados.mensagemSalva === false || dados.posicaoSalva === false
+          ? 'Álbum personalizado! Mensagem/enquadramento entram assim que a atualização do banco for aplicada.'
+          : 'Álbum personalizado! O enquadramento vale para o álbum, os cards e a capa do PDF.',
+      );
     } catch (err: any) {
       setErro(err?.message || 'Não foi possível salvar a personalização.');
     } finally {
@@ -138,7 +148,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
         dataEvento,
         albumUrl: albumUrlEnviar,
         fotoFundoUrl: preview,
-        logoUrl: '/logo-fotcabine-transparente.png',
+        fotoPosicao: posCapa,
         marcaDagua: ehEventoTeste(event),
         modelo: modeloCard,
         interativo,
@@ -161,7 +171,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
     try {
       const blob = await gerarCardsPassoAPassoPdf({
         titulo: titulo || event?.title || 'Nosso evento', dataEvento, albumUrl: albumUrlEnviar,
-        fotoFundoUrl: preview, logoUrl: '/logo-fotcabine-transparente.png',
+        fotoFundoUrl: preview, fotoPosicao: posCapa,
         marcaDagua: ehEventoTeste(event), modelo: modeloCard, tipoPasso, interativo,
         frenteVersoPassoAPasso: frenteVerso,
       });
@@ -246,6 +256,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
                   src={preview}
                   alt="Prévia da foto de fundo do álbum"
                   className="h-44 w-full object-cover"
+                  style={{ objectPosition: posicaoCapaCss(posCapa) }}
                 />
               ) : (
                 <div className="flex h-36 items-center justify-center bg-gradient-to-br from-zinc-900 via-black to-[#FF6600]/30 px-6 text-center text-sm text-zinc-400">
@@ -264,6 +275,97 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
               </label>
             </div>
             <p className="mt-1.5 text-xs text-zinc-500">JPG, PNG ou WebP, até 8 MB.</p>
+            {preview && (
+              <div className="mt-4 rounded-2xl border border-zinc-800 bg-black/50 p-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-zinc-300">
+                  Ajuste o enquadramento da capa
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                  Arraste a foto ou use os controles até os rostos ficarem bem
+                  enquadrados. O mesmo ajuste vale para o álbum, os cards e a
+                  capa do PDF — confira nas três prévias.
+                </p>
+                <div
+                  className="relative mt-3 h-44 cursor-grab touch-none select-none overflow-hidden rounded-xl active:cursor-grabbing"
+                  role="img"
+                  aria-label="Arraste para ajustar o enquadramento da foto de capa"
+                  onPointerDown={(e) => {
+                    const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+                    arrastoRef.current = { x: e.clientX, y: e.clientY, posX: posCapa.x, posY: posCapa.y, w: r.width, h: r.height };
+                    (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    const a = arrastoRef.current;
+                    if (!a) return;
+                    // Arrastar a foto para a direita mostra mais da esquerda:
+                    // o ponto focal anda no sentido contrário ao arrasto.
+                    setPosCapa({
+                      x: Math.min(100, Math.max(0, a.posX - ((e.clientX - a.x) / a.w) * 100)),
+                      y: Math.min(100, Math.max(0, a.posY - ((e.clientY - a.y) / a.h) * 100)),
+                    });
+                  }}
+                  onPointerUp={() => { arrastoRef.current = null; }}
+                  onPointerCancel={() => { arrastoRef.current = null; }}
+                >
+                  <img
+                    src={preview}
+                    alt=""
+                    draggable={false}
+                    className="h-full w-full object-cover"
+                    style={{ objectPosition: posicaoCapaCss(posCapa) }}
+                  />
+                  <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-3 py-1 text-[11px] font-semibold text-white">
+                    ↔ Arraste para enquadrar
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs text-zinc-400">
+                    Horizontal: {Math.round(posCapa.x)}%
+                    <input
+                      type="range" min={0} max={100} step={1} value={posCapa.x}
+                      onChange={(e) => setPosCapa((p) => ({ ...p, x: Number(e.target.value) }))}
+                      className="mt-1 w-full accent-[#FF6600]"
+                      aria-label="Enquadramento horizontal da capa"
+                    />
+                  </label>
+                  <label className="text-xs text-zinc-400">
+                    Vertical: {Math.round(posCapa.y)}%
+                    <input
+                      type="range" min={0} max={100} step={1} value={posCapa.y}
+                      onChange={(e) => setPosCapa((p) => ({ ...p, y: Number(e.target.value) }))}
+                      className="mt-1 w-full accent-[#FF6600]"
+                      aria-label="Enquadramento vertical da capa"
+                    />
+                  </label>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  {[
+                    { rotulo: 'Álbum', classe: 'aspect-[16/9]' },
+                    { rotulo: 'Card', classe: 'aspect-[84/46]' },
+                    { rotulo: 'Capa do PDF', classe: 'aspect-[210/297] max-h-28 mx-auto w-full' },
+                  ].map((previa) => (
+                    <figure key={previa.rotulo}>
+                      <div className={`overflow-hidden rounded-lg border border-zinc-800 ${previa.classe}`}>
+                        <img
+                          src={preview}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          style={{ objectPosition: posicaoCapaCss(posCapa) }}
+                        />
+                      </div>
+                      <figcaption className="mt-1 text-[11px] text-zinc-500">{previa.rotulo}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPosCapa({ x: 50, y: 30 })}
+                  className="mt-3 text-xs font-semibold text-[#FF6600] hover:text-white"
+                >
+                  Voltar ao enquadramento padrão (centro-superior)
+                </button>
+              </div>
+            )}
           </div>
 
           {erro && (
@@ -322,6 +424,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
               titulo={titulo || event?.title || 'Nosso evento'}
               dataEvento={dataEvento}
               fotoFundoUrl={preview}
+              fotoPosicao={posCapa}
               qrUrl={qr}
               valor={modeloCard}
               onChange={setModeloCard}
