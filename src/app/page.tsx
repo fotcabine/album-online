@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import { connection } from 'next/server';
 import Image from 'next/image';
 import SeloDesafio from '@/components/SeloDesafio';
 import ProvaSocialPopup from '@/components/ProvaSocialPopup';
@@ -26,6 +27,10 @@ async function isAlbumOnlineHost(): Promise<boolean> {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  // A decisão contagem/vitrine depende da hora da visita: nunca pode vir
+  // do HTML prerenderizado no build (foi o que travou a abertura às
+  // 18h30 de 29/12/2026 — relógio zerado, página da contagem em cache).
+  await connection();
   if (await isAlbumOnlineHost()) {
     return {
       title: 'ALL MOMENTS • Fot Cabine',
@@ -252,6 +257,9 @@ export default async function RootPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  // Renderiza por requisição: antes das 18h30 contagem, depois vitrine,
+  // sem depender de cache/prerender do build.
+  await connection();
   if (await isAlbumOnlineHost()) {
     return <AcessoPage />;
   }
