@@ -11,6 +11,8 @@ import UploadClient from './upload/UploadClient';
 import { MENSAGEM_ANFITRIA_PADRAO } from '@/lib/mensagemAnfitria';
 import { posicaoCapaCss, posicaoCapaDe } from '@/lib/fotoCapa';
 import { ehEventoTeste, fotosReais, limiteFotosTeste, testeExpirado } from '@/lib/teste';
+import { urlExibicaoCapa, urlExibicaoFoto } from '@/lib/marcaTeste';
+import MarcaTeste from '@/components/MarcaTeste';
 import {
   Heart,
   MessageCircle,
@@ -406,7 +408,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
       {event.bg_image_url && (
         <div
           className="fixed inset-0 bg-cover bg-no-repeat pointer-events-none opacity-20 filter saturate-50 contrast-125 z-0"
-          style={{ backgroundImage: `url('${event.bg_image_url}')`, backgroundPosition: posicaoCapaCss(posicaoCapaDe(event)) }}
+          style={{ backgroundImage: `url('${urlExibicaoCapa(event, slug)}')`, backgroundPosition: posicaoCapaCss(posicaoCapaDe(event)) }}
         />
       )}
 
@@ -435,7 +437,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
           <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/95 shadow-2xl">
             {event.bg_image_url ? (
               <div className="relative">
-                <img src={event.bg_image_url} alt={`Foto de ${event.title}`} className="h-64 w-full object-cover sm:h-80" style={{ objectPosition: posicaoCapaCss(posicaoCapaDe(event)) }} />
+                <img src={urlExibicaoCapa(event, slug) || ''} alt={`Foto de ${event.title}`} draggable={!ehEventoTeste(event)} onContextMenu={ehEventoTeste(event) ? (e) => e.preventDefault() : undefined} className="h-64 w-full object-cover sm:h-80" style={{ objectPosition: posicaoCapaCss(posicaoCapaDe(event)) }} />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 px-5 pb-4 text-center">
                   <h1 className="font-serif text-3xl font-bold tracking-wide text-white drop-shadow md:text-4xl">{event.title}</h1>
@@ -571,8 +573,11 @@ export default function AlbumClient({ slug }: { slug: string }) {
                     </div>
 
                     <button type="button" onClick={() => setActivePhoto(p)} className="relative block w-full cursor-zoom-in" title="Ampliar foto">
+                      {ehEventoTeste(event) && <MarcaTeste />}
                       <img
-                        src={p.image_url}
+                        src={urlExibicaoFoto(event, slug, p)}
+                        draggable={!ehEventoTeste(event)}
+                        onContextMenu={ehEventoTeste(event) ? (e) => e.preventDefault() : undefined}
                         alt={isMessageCard(p) ? `Recado de ${autor}` : `Foto enviada por ${autor}`}
                         className="w-full max-h-[75vh] object-cover bg-black"
                         loading="lazy"
@@ -694,7 +699,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
             <X size={22} />
           </button>
           <div className="relative w-full max-w-3xl max-h-full overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <img src={activePhoto.image_url} alt="Visualização ampliada" className="max-h-[82vh] w-full object-contain rounded-xl shadow-2xl border border-zinc-800 bg-black" />
+            <img src={urlExibicaoFoto(event, slug, activePhoto)} alt="Visualização ampliada" draggable={!ehEventoTeste(event)} onContextMenu={ehEventoTeste(event) ? (e) => e.preventDefault() : undefined} className="max-h-[82vh] w-full object-contain rounded-xl shadow-2xl border border-zinc-800 bg-black" />
             <p className="text-center text-xs text-zinc-400 mt-2">
               {isMessageCard(activePhoto) ? 'Recado de ' : 'Enviada por '}
               <strong className="text-white">{autorDe(activePhoto)}</strong>
@@ -779,7 +784,7 @@ export default function AlbumClient({ slug }: { slug: string }) {
             <div className="relative w-full h-full flex items-center justify-center">
               <img
                 key={photos[currentIndex]?.id}
-                src={photos[currentIndex]?.image_url}
+                src={photos[currentIndex] ? urlExibicaoFoto(event, slug, photos[currentIndex]) : ''}
                 alt="Foto do Telão"
                 className="max-h-[82vh] max-w-[92vw] object-contain rounded-2xl shadow-2xl transition-opacity duration-700"
               />
