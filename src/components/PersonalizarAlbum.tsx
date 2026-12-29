@@ -19,6 +19,7 @@ import { gerarCardsPassoAPassoPdf, gerarCardsMesasPdf, type ModeloCard, type Tip
 import { temRecursosInterativos } from '@/lib/planos';
 import SeletorModeloCards, { SeletorPassoCards, lerModeloCard, lerTipoPasso } from './SeletorModeloCards';
 import { ehEventoTeste } from '@/lib/teste';
+import MarcaTeste from './MarcaTeste';
 import { LIMITE_MENSAGEM_ANFITRIA, MENSAGEM_ANFITRIA_PADRAO } from '@/lib/mensagemAnfitria';
 import { posicaoCapaCss, posicaoCapaDe } from '@/lib/fotoCapa';
 
@@ -250,7 +251,8 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
             <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-zinc-400">
               <ImagePlus size={14} className="text-[#FF6600]" /> Foto de fundo e capa do PDF
             </label>
-            <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-black">
+            <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-black">
+              {ehEventoTeste(event) && preview && <MarcaTeste />}
               {preview ? (
                 <img
                   src={preview}
@@ -345,7 +347,7 @@ export default function PersonalizarAlbum({ event, slug, token, onUpdated }: Pro
                     { rotulo: 'Capa do PDF', classe: 'aspect-[210/297] max-h-28 mx-auto w-full' },
                   ].map((previa) => (
                     <figure key={previa.rotulo}>
-                      <div className={`overflow-hidden rounded-lg border border-zinc-800 ${previa.classe}`}>
+                      <div className={`relative overflow-hidden rounded-lg border border-zinc-800 ${previa.classe}`}>{ehEventoTeste(event) && <MarcaTeste className="left-1 top-1 px-1.5 py-0.5 text-[8px]" />}
                         <img
                           src={preview}
                           alt=""
