@@ -28,15 +28,33 @@ const dois = (n: number) => String(n).padStart(2, '0');
 export default function ContagemRegressiva() {
   const alvo = new Date(LANCAMENTO_ISO).getTime();
   const [tempo, setTempo] = useState(() => restante(alvo));
+  const [tentativas, setTentativas] = useState(0);
 
   useEffect(() => {
+    const abrir = () => {
+      // Reload comum pode receber de novo o HTML da contagem guardado em
+      // cache (navegador/CDN) — foi o que travou a abertura às 18h30 de
+      // 29/12/2026. O parâmetro com a hora força buscar a página nova.
+      // Limite de tentativas para nunca entrar em loop de recarregar.
+      const chave = 'allmoments-abertura-tentativas';
+      const feitas = Number(sessionStorage.getItem(chave) ?? '0');
+      if (feitas >= 5) {
+        setTentativas(feitas);
+        return;
+      }
+      sessionStorage.setItem(chave, String(feitas + 1));
+      window.location.replace(`/?abriu=${Date.now()}`);
+    };
+    if (restante(alvo).zerou) {
+      abrir();
+      return;
+    }
     const timer = setInterval(() => {
       const atual = restante(alvo);
       setTempo(atual);
       if (atual.zerou) {
         clearInterval(timer);
-        // Chegou a hora: recarrega e a página de venda abre automaticamente.
-        window.location.reload();
+        abrir();
       }
     }, 1000);
     return () => clearInterval(timer);
@@ -90,6 +108,17 @@ export default function ContagemRegressiva() {
               </div>
             ))}
           </div>
+
+          {tempo.zerou && tentativas >= 5 && (
+            <p className="mt-10">
+              <a
+                href={`/?abriu=${Date.now()}`}
+                className="inline-block bg-[#FF6600] text-black font-black px-8 py-4 rounded-full text-lg"
+              >
+                Já abriu! Toque para entrar →
+              </a>
+            </p>
+          )}
 
           <p className="mt-10 text-lg font-bold text-zinc-100">
             📸 Instagram:{' '}
