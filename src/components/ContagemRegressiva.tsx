@@ -102,7 +102,7 @@ export default function ContagemRegressiva() {
             >
               @fotcabine
             </a>{' '}
-            — amanhã, 18h30
+            — hoje, 29/12, às 18h30
           </p>
           <p className="mt-2 text-sm text-zinc-500">
             todos os momentos, reunidos para você.

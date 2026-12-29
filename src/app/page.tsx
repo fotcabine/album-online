@@ -4,6 +4,7 @@ import Image from 'next/image';
 import SeloDesafio from '@/components/SeloDesafio';
 import ProvaSocialPopup from '@/components/ProvaSocialPopup';
 import ContagemRegressiva from '@/components/ContagemRegressiva';
+import EfeitoLancamento from '@/components/EfeitoLancamento';
 import TesteGratisForm from '@/components/TesteGratisForm';
 import { antesDoLancamento } from '@/lib/lancamento';
 
@@ -38,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
       metadataBase: new URL('https://allmoments.fotcabine.com.br'),
       title: 'ALL MOMENTS • Vem novidade aí! — Fot Cabine',
       description:
-        'Uma rede social na sua festa... Lançamento amanhã, 18h30, no @fotcabine.',
+        'Uma rede social na sua festa... Lançamento hoje, 29/12, às 18h30, no @fotcabine.',
       alternates: { canonical: 'https://allmoments.fotcabine.com.br' },
     };
   }
@@ -254,16 +255,20 @@ export default async function RootPage({
   if (await isAlbumOnlineHost()) {
     return <AcessoPage />;
   }
-  const previa = (await searchParams).previa === '1';
+  const params = await searchParams;
+  const previa = params.previa === '1';
   if (antesDoLancamento() && !previa) {
     return <ContagemRegressiva />;
   }
-  return <VitrinePage />;
+  // ?previa=1&efeito=1 força o efeito de lançamento para conferência
+  // interna antes da janela automática de 24h. Não divulgar.
+  return <VitrinePage forcarEfeito={previa && params.efeito === '1'} />;
 }
 
-function VitrinePage() {
+function VitrinePage({ forcarEfeito = false }: { forcarEfeito?: boolean }) {
   return (
     <div className="min-h-screen bg-zinc-950 text-white selection:bg-[#FF6600] selection:text-black">
+      <EfeitoLancamento forcar={forcarEfeito} />
       <header className="sticky top-0 z-10 bg-black/95 border-b-4 border-[#FF6600] px-6 py-3 shadow-md">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <Image
