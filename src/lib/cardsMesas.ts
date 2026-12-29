@@ -210,7 +210,7 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
 
   const marcaDagua = (x: number, y: number, corTexto: [number,number,number] = BRANCO, escuro = false) => {
     if (!opts.marcaDagua) return;
-    opacidade(0.16);
+    opacidade(0.30);
     const logo = escuro ? logoEscura : logoClara;
     if (logo) {
       const lw = 58;
@@ -220,10 +220,12 @@ export async function gerarCardsMesasPdf(opts: CardsMesasOpts): Promise<Blob> {
     pdf.setTextColor(...corTexto);
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(10);
-    pdf.text('TESTE ALL MOMENTS', x + cardW / 2, y + 104, {
-      align: 'center',
-      angle: 24,
-    });
+    for (const dy of [34, 74, 114]) {
+      pdf.text('TESTE ALL MOMENTS', x + cardW / 2, y + dy, {
+        align: 'center',
+        angle: 24,
+      });
+    }
     opacidade(1);
   };
 

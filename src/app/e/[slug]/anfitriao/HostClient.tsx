@@ -12,6 +12,8 @@ import { temRecursosInterativos } from '@/lib/planos';
 import TesteEncerrado from '@/components/TesteEncerrado';
 import PersonalizarAlbum from '@/components/PersonalizarAlbum';
 import { ehEventoTeste, testeExpirado } from '@/lib/teste';
+import { urlExibicaoCapa, urlExibicaoFoto } from '@/lib/marcaTeste';
+import MarcaTeste from '@/components/MarcaTeste';
 
 const isMessageCard = (p: any) => typeof p.image_url === 'string' && p.image_url.includes('/mensagem-');
 
@@ -67,6 +69,7 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
   };
 
   const downloadAll = async () => {
+    if (ehEventoTeste(event)) return; // teste: sem ZIP de fotos limpas
     if (!photos.length) return;
     setDownloading(true);
     try {
@@ -104,11 +107,11 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
       const blob = await gerarAlbumRecadosPdf({
         titulo: event?.title || 'Nosso evento',
         dataEvento: event?.event_date,
-        photos,
+        photos: ehEventoTeste(event) ? photos.map((ph: any) => ({ ...ph, image_url: urlExibicaoFoto(event, slug, ph) })) : photos,
         comments,
         likes,
         logoUrl: '/logo-fundo-preto.png',
-        capaUrl: event?.bg_image_url || null,
+        capaUrl: urlExibicaoCapa(event, slug),
         capaPosicao: posicaoCapaDe(event),
         // No teste grátis, o álbum virtual sai com marca d'água Fot
         // Cabine em todas as páginas; evento pago sai limpo.
@@ -188,7 +191,7 @@ export default function HostClient({ slug, token }: { slug: string; token: strin
         <section className="mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
           {visible.map((p) => (
             <article key={p.id} className={`bg-zinc-900 border rounded-2xl overflow-hidden ${p.hidden ? 'border-red-500/50 opacity-60' : 'border-zinc-800'}`}>
-              <img src={p.image_url} alt={isMessageCard(p) ? 'Mensagem de convidado' : 'Foto do evento'} className="aspect-square w-full object-cover" loading="lazy" />
+              <div className="relative">{ehEventoTeste(event) && <MarcaTeste />}<img src={urlExibicaoFoto(event, slug, p)} alt={isMessageCard(p) ? 'Mensagem de convidado' : 'Foto do evento'} className="aspect-square w-full object-cover" loading="lazy" draggable={!ehEventoTeste(event)} onContextMenu={ehEventoTeste(event) ? (e) => e.preventDefault() : undefined} /></div>
               <div className="p-3 space-y-2">
                 <p className="text-xs text-zinc-400">{isMessageCard(p) ? '💬 Mensagem de ' : 'Foto de '}<strong className="text-white">{p.guest_name || 'Convidado'}</strong></p>
                 {temRecursosInterativos(event) && (
